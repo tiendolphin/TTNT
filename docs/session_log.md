@@ -274,6 +274,37 @@
 
 ---
 
+## Phiên #13 — 2026-12-17
+- **Mục tiêu phiên:**
+  - Trên nhánh `dev` với tư cách `[@Dev]`, triển khai hoàn chỉnh toàn bộ **Milestone M5 (`T5.1`–`T5.7`)** — ứng dụng Desktop `ttkbootstrap` (`main.py`) đủ 4 Tab, cửa sổ chi tiết `Toplevel`, biểu đồ `matplotlib` nhúng và kiểm thử tự động GUI. (Chưa commit/push để người dùng tự kiểm tra.)
+- **Các tệp đã tạo / cập nhật (trên nhánh `dev`):**
+  - `main.py` (`T5.1`–`T5.7` ✅):
+    - `AESApplication`: Cửa sổ `ttkbootstrap` chủ đề `flatly` (`1150×720`, tối thiểu `980×620`, căn giữa), header bar kèm badge trạng thái, `Notebook` 4 Tab, thanh trạng thái đáy (mô hình / tác vụ / Gemini). Khởi động nạp mô hình trên `threading.Thread(daemon=True)` (vẫn mở bình thường và cảnh báo nếu chưa có trọng số), khóa suy luận bằng `threading.Lock()`, không import `torch`/`transformers`/`matplotlib` lúc mở cửa sổ (`window_ready=1.883s` trong sandbox).
+    - **Đồng bộ đa luồng an toàn tuyệt đối:** Worker thread chỉ đẩy callback vào `queue.SimpleQueue` và luồng chính rút định kỳ mỗi `20 ms` qua `after()` (worker không chạm bất kỳ đối tượng Tk nào, triệt tiêu `RuntimeError: main thread is not in main loop`).
+    - `TraitScoreChart` (`T5.3`): Biểu đồ thanh ngang 3 tiêu chí (`FigureCanvasTkAgg`, khởi tạo lười `matplotlib`), tô màu theo 4 khung điểm `flatly`, căn thẳng cột nhãn `x.x / 10` ở `x=10.28` để vạch tham chiếu `Tổng` không bao giờ cắt ngang chữ; tái sử dụng 1 `Figure`/`Axes` tránh rò RAM.
+    - **Tab 1 (`T5.2`):** Chọn 8 đề ASAP (kèm popup *Xem đề*) hoặc *Đề bài tự do*, nhập text (đếm từ/câu/TTR live có debounce `80 ms`) hoặc mở `.txt`/`.docx`/`.pdf`, công tắc Gemini (mặc định đọc `ENABLE_LLM_DEFAULT`), thẻ điểm tổng + 3 tiêu chí, biểu đồ, khung nhận xét & gợi ý định dạng màu, nút *Lưu lại kết quả vào CSV* khi gặp `PermissionError` (giữ nguyên kết quả trên màn hình).
+    - **Tab 2 (`T5.4`):** Chọn nhiều tệp / cả thư mục (chống trùng), mặc định tắt Gemini (khi bật giãn cách `2.5s`/bài bằng `stop_event.wait()`), `Progressbar`, nút *Dừng*, `Treeview` tô màu dòng lỗi (nhấp đúp xem chi tiết lỗi), thống kê lô & xuất CSV lô 14 cột sạch.
+    - `DetailWindow` (`T5.5`): `Toplevel` (`1080×700`) chia 2 cột: toàn văn bài luận (trái) và 4 điểm + biểu đồ + nhận xét + bảng `Treeview` gợi ý sửa lỗi (kèm khung xem đầy đủ dòng chọn) + nút *"✨ Tạo / Cập nhật giải thích Gemini"* lưu lại vào `ketqua_chamdiem.csv` và đồng bộ Tab 2/Tab 3.
+    - **Tab 3 (`T5.6`):** Bảng `Treeview` lịch sử, tìm kiếm theo tên/mã/lô, lọc theo đề bài, thống kê nhanh, xóa bản ghi có xác nhận, nút *Xuất CSV báo cáo* 14 cột `utf-8-sig` theo đúng bộ lọc.
+    - **Tab 4 (`T5.7`):** Chọn/kiểm tra thư mục trọng số (liệt kê `✓/✗` từng tệp), nút *Nạp lại mô hình*, nhập/ẩn-hiện `GEMINI_API_KEY`, chọn `GEMINI_MODEL`, bật/tắt `ENABLE_LLM_DEFAULT`, lưu vào `.env` qua `dotenv.set_key`, nút *Kiểm tra kết nối Gemini* chạy nền, và nút mở thư mục dự án / CSV.
+  - `test_m5_gui.py`: Bộ 7 ca kiểm thử tự động bao phủ `T5.1`–`T5.7` và các kịch bản `QA-01`–`QA-08` (chạy ẩn cửa sổ `withdraw()`), kèm kiểm tra AST mọi `threading.Thread` đều có `daemon=True` và subprocess kiểm tra khởi động không import `torch`/`transformers`.
+  - Môi trường `.venv`: cài đặt `ttkbootstrap 2.2.8` (tương thích sẵn `pillow 13.0.0`).
+  - Cập nhật `docs/taskboard.md` (**M5 `7/7` ✅**, Tổng **`30 / 41`** — 73%, `[@Dev]` chỉ còn `1` task: `T3.5`) và `docs/session_log.md`.
+- **Kết quả kiểm thử:**
+  - `.venv\Scripts\python.exe -m unittest test_m5_gui.py -v`: **7 / 7 PASS** (`13.969s`, `OK`).
+  - Kiểm tra trực quan 3 ảnh render biểu đồ (`chart_mid_v2.png`, `chart_high_v2.png` có `10.0 / 10`, `chart_low_v2.png` trong `scratch/`): nhãn tiếng Việt sắc nét, thẳng cột, không chồng vạch `Tổng`.
+  - Đo khởi tạo cửa sổ (không tải `matplotlib`/`torch`/`transformers`): `window_ready = 1.883s` (`mpl_loaded=False`, giảm từ `4.620s` trước khi lazy-init). *(Lưu ý: `pandas` tốn ~`1.9s` khi import trong sandbox; trên môi trường máy thật ngoài sandbox thường nhanh hơn, vẫn mở ngay trước khi nạp mô hình AI.)*
+- **Vấn đề gặp phải & Cách xử lý:**
+  1. `ttkbootstrap 2.2.8` bỏ đường dẫn cũ `ttkbootstrap.scrolled` → xây dựng helper `make_scrolled_text()` (`tk.Text` + `tb.Scrollbar`) tương thích cả `ttkbootstrap 1.x` và `2.x`. *(Lưu ý: `ttkbootstrap 2.2.8` in `DeprecationWarning` nhẹ cho tên chủ đề `flatly` dự kiến bỏ ở bản 3.0; vẫn giữ `flatly` theo đúng đặc tả `T5.1`.)*
+  2. Gọi `self.root.winfo_exists()` từ worker thread gây `RuntimeError: main thread is not in main loop` khi vòng lặp sự kiện chưa kịp chạy → đổi sang `queue.SimpleQueue` + `_poll_ui_queue()` mỗi `20 ms` trên luồng chính cho cả `AESApplication` và `DetailWindow`.
+  3. Vạch tham chiếu đứt nét `Tổng` ở bản nháp đầu của `TraitScoreChart` cắt qua nhãn số điểm → dời cột nhãn `x.x / 10` ra lề phải `x=10.28` (`xlim=(0, 11.95)`), đồng thời chuyển `matplotlib` sang khởi tạo lười.
+- **Trạng thái Taskboard:** **`30 / 41`** (M0: `3/3` ✅, M1: `7/7` ✅, M2: `5/5` ✅, M3: `1/6` 🔄, M4: `7/7` ✅, **M5: `7/7` ✅** — đã hoàn thành thêm: `T5.1`–`T5.7`).
+- **Việc cần làm ở phiên kế tiếp:**
+  1. `[@Dev]` kiểm tra diff, chạy thử `.venv\Scripts\python.exe main.py`, rồi commit/push nhánh `dev` và mở PR merge vào `main`.
+  2. Chờ `[@Data]` hoàn tất `T3.2`–`T3.4` & `T6.1` → `[@Dev]` chạy `T3.5` (xuất `models/deberta_aes_onnx/` từ checkpoint thật) rồi cùng `[@Data]` hoàn tất M6 (`T6.2`–`T6.6`).
+
+---
+
 ## Mẫu ghi nhật ký cho các phiên tiếp theo (Template)
 
 ```markdown

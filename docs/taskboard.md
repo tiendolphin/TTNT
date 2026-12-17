@@ -20,15 +20,15 @@
 | **M2** | Huấn luyện 2 Mô hình Baseline | `5 / 5` | ✅ Hoàn tất | — *(đã xong)* | Có bảng QWK/RMSE của TF-IDF/LightGBM & BERT-base |
 | **M3** | Huấn luyện `DeBERTa-v3` & Xuất ONNX | `1 / 6` | 🔄 Đang làm | `@Dev` (1) · `@Data` (4) | Mean QWK ≥ 0.78, bản ONNX INT8 chạy CPU < 3.5s/bài |
 | **M4** | Lập trình các Module Lõi Cục bộ | `7 / 7` | ✅ Hoàn tất | — *(đã xong)* | `file_parser`, `scorer`, `feedback`, `db` chạy pass unit test |
-| **M5** | Giao diện Desktop `ttkbootstrap` (`main.py`) | `0 / 7` | ⬜ Chưa bắt đầu | `@Dev` (7) | Chạy `python main.py` mượt đủ 4 Tab + Xuất CSV |
+| **M5** | Giao diện Desktop `ttkbootstrap` (`main.py`) | `7 / 7` | ✅ Hoàn tất | — *(đã xong)* | Chạy `python main.py` mượt đủ 4 Tab + Xuất CSV |
 | **M6** | Kiểm thử thực tế, QA Demo & Báo cáo TTNT | `0 / 6` | ⬜ Chưa bắt đầu | `@Data` (4) · `@Both` (2) | Pass 100% kịch bản demo & hoàn tất báo cáo/slide |
-| **TỔNG** | **Toàn dự án** | **`23 / 41`** | **🔄 Đang triển khai (56%)** | **`18` task còn lại** | — |
+| **TỔNG** | **Toàn dự án** | **`30 / 41`** | **🔄 Đang triển khai (73%)** | **`11` task còn lại** | — |
 
 ### 1.2. Phân vai & Quyền sở hữu tệp (Tránh xung đột Git 100%)
 
 | Nhãn | Vai trò | Nhánh GitHub riêng | Thư mục / Tệp được phép sửa | Đã xong | Còn lại |
 | :---: | :--- | :---: | :--- | :---: | :---: |
-| **`[@Dev]`** | **Thành viên 1 — Chủ nhánh `main` & Lập trình:** viết code mô hình `DeBERTa-v3`, script xuất ONNX, toàn bộ module lõi Python, giao diện Desktop `main.py`, review/merge PR vào `main` và sửa lỗi kỹ thuật. | `dev` *(và quyền merge `main`)* | `*.py`, `training/*.py`, `training/*.ipynb`, `requirements.txt`, `training/requirements-train.txt`, `prompts_asap.json`, `docs/taskboard.md` | `23` | **`8`** |
+| **`[@Dev]`** | **Thành viên 1 — Chủ nhánh `main` & Lập trình:** viết code mô hình `DeBERTa-v3`, script xuất ONNX, toàn bộ module lõi Python, giao diện Desktop `main.py`, review/merge PR vào `main` và sửa lỗi kỹ thuật. | `dev` *(và quyền merge `main`)* | `*.py`, `training/*.py`, `training/*.ipynb`, `requirements.txt`, `training/requirements-train.txt`, `prompts_asap.json`, `docs/taskboard.md` | `30` | **`1`** |
 | **`[@Data]`** | **Thành viên 2 — Nạp dữ liệu, Vận hành train & QA:** quản lý/nạp `dataset/` lên Google Drive/Colab/Kaggle, chạy huấn luyện `DeBERTa-v3` & LOPO, sao lưu & tải trọng số `models/`, tạo bộ mẫu `demo_samples/`, phân tích lỗi, chấm định tính Gemini, test QA & viết `README.md`. | `data` *(tạo PR vào `main`)* | `demo_samples/**`, `training/results/**` *(CSV/JSON từ Colab/Kaggle)*, `docs/reports/**` *(bảng phân tích lỗi / QA / đánh giá Gemini)*, `README.md` | `0` | **`8`** |
 | **`[@Both]`** | **Cả 2 thành viên:** phối hợp viết báo cáo đồ án, làm slide thuyết trình và diễn tập demo. | `dev` + `data` → `main` | Ghép nội dung báo cáo & slide qua Google Docs / Drive | `0` | **`2`** |
 
@@ -152,14 +152,14 @@ git push -u origin dev
 
 ---
 
-### M5: Xây dựng Ứng dụng Desktop `ttkbootstrap` (`main.py`) *(0 / 7 · Nhánh `dev`)*
-- [ ] `T5.1` `[P0]` `[@Dev]` Dựng khung cửa sổ chính `main.py` (`ttkbootstrap`, chủ đề `flatly`, kích thước `1150×720`, 4 Tab `ttk.Notebook`, thanh trạng thái dưới đáy) và nạp mô hình DeBERTa-v3 trên luồng nền lúc khởi động.
-- [ ] `T5.2` `[P0]` `[@Dev]` Hoàn thiện **Tab 1 — Chấm bài đơn lẻ**: chọn 8 đề ASAP / nhập đề tự do, nhập văn bản trực tiếp (có đếm từ) hoặc chọn 1 file (`.txt`/`.docx`/`.pdf`), công tắc Gemini, hiển thị 4 điểm + nhận xét + gợi ý sửa.
-- [ ] `T5.3` `[P1]` `[@Dev]` Tích hợp biểu đồ điểm 3 tiêu chí (`matplotlib` nhúng bằng `FigureCanvasTkAgg`) vào khung kết quả Tab 1 và cửa sổ chi tiết.
-- [ ] `T5.4` `[P0]` `[@Dev]` Hoàn thiện **Tab 2 — Chấm hàng loạt**: chọn nhiều tệp (`askopenfilenames`) hoặc cả thư mục (`askdirectory`), chạy trên `threading.Thread` + `root.after()`, hiển thị `Progressbar`, nút Dừng, bảng `Treeview`, xử lý bỏ qua file lỗi và thống kê lô + nút Xuất CSV lô.
-- [ ] `T5.5` `[P0]` `[@Dev]` Hoàn thiện **Cửa sổ chi tiết (`Toplevel`)**: mở khi nhấp đúp một dòng ở Tab 2 hoặc Tab 3; xem toàn văn bài luận, điểm chi tiết, gợi ý sửa lỗi và nút *"✨ Tạo / Cập nhật giải thích Gemini"* lưu thẳng lại vào `ketqua_chamdiem.csv`.
-- [ ] `T5.6` `[P0]` `[@Dev]` Hoàn thiện **Tab 3 — Lịch sử & Xuất CSV**: tải dữ liệu `ketqua_chamdiem.csv` vào `Treeview`, tìm kiếm theo tên bài/học sinh, lọc theo đề bài, xóa bản ghi và nút **"💾 Xuất CSV báo cáo"** (`asksaveasfilename`).
-- [ ] `T5.7` `[P1]` `[@Dev]` Hoàn thiện **Tab 4 — Cài đặt & Hệ thống**: hiển thị đường dẫn & thiết bị chạy mô hình, nhập/lưu `GEMINI_API_KEY` vào `.env`, nút *"Kiểm tra kết nối Gemini"* và nút mở thư mục dự án.
+### M5: Xây dựng Ứng dụng Desktop `ttkbootstrap` (`main.py`) *(7 / 7 ✅ · Nhánh `dev`)*
+- [x] `T5.1` `[P0]` `[@Dev]` Dựng khung cửa sổ chính `main.py` (`ttkbootstrap`, chủ đề `flatly`, kích thước `1150×720`, 4 Tab `ttk.Notebook`, thanh trạng thái dưới đáy) và nạp mô hình DeBERTa-v3 trên luồng nền lúc khởi động *(đồng bộ UI qua `queue.SimpleQueue` + `root.after(20, ...)`, khởi tạo lười `matplotlib`, xử lý an toàn khi chưa có trọng số)*.
+- [x] `T5.2` `[P0]` `[@Dev]` Hoàn thiện **Tab 1 — Chấm bài đơn lẻ**: chọn 8 đề ASAP (kèm nút *Xem đề*) / nhập đề tự do, nhập văn bản trực tiếp (đếm từ/câu/TTR live) hoặc chọn 1 file (`.txt`/`.docx`/`.pdf`), công tắc Gemini, hiển thị 4 điểm + quy đổi ASAP + nhận xét + gợi ý sửa, kèm nút *Lưu lại kết quả vào CSV* khi gặp `PermissionError`.
+- [x] `T5.3` `[P1]` `[@Dev]` Tích hợp biểu đồ điểm 3 tiêu chí (`TraitScoreChart`, `matplotlib` nhúng bằng `FigureCanvasTkAgg`, nhãn điểm căn thẳng cột phải tránh vạch `Tổng` cắt ngang) vào khung kết quả Tab 1 và cửa sổ chi tiết.
+- [x] `T5.4` `[P0]` `[@Dev]` Hoàn thiện **Tab 2 — Chấm hàng loạt**: chọn nhiều tệp (`askopenfilenames`) hoặc cả thư mục (`askdirectory`), chạy trên `threading.Thread(daemon=True)` + `SimpleQueue`/`after()`, hiển thị `Progressbar`, nút Dừng, bảng `Treeview`, mặc định tắt Gemini (giãn cách `2.5s`/bài khi bật), bỏ qua file lỗi (nhấp đúp xem chi tiết lỗi), thống kê lô & nút Xuất CSV lô 14 cột.
+- [x] `T5.5` `[P0]` `[@Dev]` Hoàn thiện **Cửa sổ chi tiết (`DetailWindow` / `Toplevel`)**: mở khi nhấp đúp một dòng ở Tab 2 hoặc Tab 3; xem toàn văn bài luận, 4 điểm, biểu đồ, bảng gợi ý sửa lỗi (kèm khung xem đầy đủ dòng chọn) và nút *"✨ Tạo / Cập nhật giải thích Gemini"* lưu thẳng lại vào `ketqua_chamdiem.csv` và đồng bộ bảng.
+- [x] `T5.6` `[P0]` `[@Dev]` Hoàn thiện **Tab 3 — Lịch sử & Xuất CSV**: tải dữ liệu `ketqua_chamdiem.csv` vào `Treeview`, tìm kiếm theo tên bài/mã/lô, lọc theo đề bài, thống kê nhanh, xóa bản ghi (có xác nhận) và nút **"💾 Xuất CSV báo cáo"** (`asksaveasfilename`, 14 cột sạch `utf-8-sig`).
+- [x] `T5.7` `[P1]` `[@Dev]` Hoàn thiện **Tab 4 — Cài đặt & Hệ thống**: hiển thị/chọn thư mục trọng số, kiểm tra tệp mô hình & thiết bị, nút *Nạp lại mô hình*, nhập/ẩn-hiện/lưu `GEMINI_API_KEY` & cấu hình vào `.env`, nút *"Kiểm tra kết nối Gemini"* và nút mở thư mục dự án / CSV.
 
 ---
 
@@ -218,4 +218,5 @@ git push -u origin dev
 | 2026-12-17 | `[@Both]` | Phân công lại Taskboard & Nhánh Git | Bổ sung thành viên 2 **`[@Data]`** phụ trách nạp dữ liệu, vận hành train Colab/Kaggle, `demo_samples/`, QA & đánh giá; **`[@Dev]`** làm chủ nhánh `main` và tập trung 100% viết code (`16` task code, `8` task dữ liệu/QA, `2` task phối hợp). Thiết lập nhánh song song `dev` và `data` chống xung đột. | Đợt 1: `[@Dev]` viết `T3.1` trên `dev`; `[@Data]` tạo `demo_samples/` (`T6.1`) trên `data` & upload `asap_prepared.csv` lên Drive. |
 | 2026-12-17 | `[@Dev]` | `T3.1` ✅ & code `T3.5` *(nhánh `dev`)* | Hoàn thiện `training/03_train_deberta_v3.py` (CV + LOPO + Error Analysis Top-20 + Sliding Window + `fp16/bf16` + resume nguyên tử + bundle `safetensors`), `training/export_onnx.py` (ONNX FP32 → INT8 + `head_weights.npz` + kiểm chứng QWK + `--benchmark-only`), notebook 1-click `training/colab_train_deberta_v3.ipynb` cho `[@Data]` và `training/test_m3_pipeline.py` (pass 100%, `ΔQWK=0.00000`, `max diff FP32=0.000000`, pass `fp16`/`bf16`). | Merge PR `dev → main` để `[@Data]` chạy `T3.2`–`T3.4` trên Colab/Kaggle GPU; `[@Dev]` chuyển sang code song song **M4** (`T4.1`–`T4.7`) trên nhánh `dev`. |
 | 2026-12-17 | `[@Dev]` | `T4.1` – `T4.7` (**Đóng cổng M4** · *nhánh `dev`*) | Hoàn thiện toàn bộ 4 module lõi cục bộ (`file_parser.py`, `scorer.py`, `feedback.py`, `db.py`), CLI `test_pipeline.py` và bộ `test_m4_modules.py` (**18/18 PASS**, `67.3s`); `test_pipeline.py --tiny-model --mode both` pass (`exit 0`). Xác nhận `ONNX-CPU` chạy độc lập không cần cài `torch`, Sliding Window khớp M3 `< 1e-4`, `PermissionError` & đa luồng CSV an toàn. | `[@Dev]` kiểm tra diff & commit/push nhánh `dev`; chuyển sang **M5** (`main.py` 4 Tab) song song trong khi chờ `[@Data]` xong `T3.2`–`T3.4` và `T6.1`. |
+| 2026-12-17 | `[@Dev]` | `T5.1` – `T5.7` (**Đóng cổng M5** · *nhánh `dev`*) | Hoàn thiện ứng dụng Desktop `main.py` (`ttkbootstrap` `flatly`, `1150×720`, 4 Tab + `DetailWindow` `Toplevel` + biểu đồ `TraitScoreChart` nhúng `FigureCanvasTkAgg`, đồng bộ đa luồng qua `queue.SimpleQueue` + `after(20, ...)`, khởi tạo lười `matplotlib`) và bộ `test_m5_gui.py` (**7/7 PASS**, `13.97s`). Xác thực trực quan biểu đồ ở 3 dải điểm (thấp/TB/10.0) sạch, không chồng chữ. | `[@Dev]` kiểm tra & commit/push `dev`, mở PR merge `main` cho `[@Data]`; phần `[@Dev]` chỉ còn **`T3.5`** (chạy `export_onnx.py` sau khi `[@Data]` hoàn tất `T3.2`). |
 | _YYYY-MM-DD_ | — | — | — | — |
