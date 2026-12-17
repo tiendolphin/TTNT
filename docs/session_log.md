@@ -198,6 +198,33 @@
 
 ---
 
+## Phiên #10 — 2026-12-17
+- **Mục tiêu phiên:**
+  - Hoàn thành `T2.4` (**Baseline 2**: `bert-base-uncased` Multi-Task 5-Fold CV trên GPU cục bộ RTX 3050 4 GB VRAM), `T2.5` (tổng hợp bảng đối chứng & biểu đồ M2) và **đóng cổng kiểm duyệt Milestone M2 (`5 / 5` ✅)**.
+- **Các tệp đã tạo / cập nhật:**
+  - Môi trường `.venv`: cài đặt `torch 2.11.0+cu128`, `transformers 5.27.1`, `safetensors`, `sentencepiece`, `tqdm`; tải sẵn checkpoint cục bộ tại `models/hf_pretrained/bert-base-uncased/` (bỏ qua bởi `.gitignore`).
+  - `training/02_train_baselines.py`: Bổ sung đầy đủ nhánh `--model bert` (`BertMultiTaskRegressor`: Attention-Masked Mean Pooling + Multi-Task Head 4 Sigmoid, `WeightedMaskedMultiTaskLoss`, `max_length=512`, `truncation="only_second"`, FP16 AMP + `GradScaler` an toàn, `activation_checkpointing_enable`, `LengthGroupedBatchSampler` + dynamic padding, `use_kernels=False` tương thích offline `transformers 5.x`, và cơ chế **tự lưu & khôi phục checkpoint sau từng fold lẫn từng epoch** `_resume_bert_fold{f}.pt` tự xóa sau khi xong fold).
+  - `training/summarize_baselines.py`: Script tổng hợp tự động bảng CSV & biểu đồ 300 DPI so sánh Baseline 1 (Ridge & LightGBM) vs Baseline 2 (`bert-base-uncased`).
+  - Kết quả thực nghiệm & biểu đồ:
+    - `training/results/baselines/baseline2_bert_fold{0..4}_{metrics.json,oof.csv}`
+    - `training/results/baselines/baseline2_bert_metrics.json` & `baseline2_bert_oof.csv` (`12.978` dòng, `0` ô thiếu)
+    - `training/results/baselines/m2_baselines_comparison.csv` & `m2_baselines_per_prompt_qwk.csv`
+    - `docs/figures/baselines/fig08_m2_baselines_comparison.png` (300 DPI)
+  - Cập nhật `docs/taskboard.md` (**M2 `5/5` ✅ Hoàn tất**, điền Baseline 2 vào Mục 4.1, Tổng **`15 / 41`** — 37%) và `docs/session_log.md`.
+- **Kết quả kiểm thử & Thực nghiệm M2 (OOF 5-Fold CV trên 12.978 bài luận):**
+  - **Unit test `T2.2` với PyTorch CUDA:** **25 / 25 PASS** (`4.06s`, 0 skipped — xác nhận autograd `WeightedMaskedMultiTaskLoss` khớp NumPy `< 1e-10` và gradient `= 0.0` tại ô bị che `w = 0`).
+  - **Baseline 2 (`bert-base-uncased` Multi-Task, `bs=8×accum=2`, đỉnh VRAM `2.15 GB / 4 GB`, 4 epoch/fold):**
+    - Từng fold: `F0=0.7687 (E4)`, `F1=0.7782 (E2)`, `F2=0.7845 (E3)`, `F3=0.7756 (E4)`, `F4=0.7781 (E3)` → **vượt cả Ridge & LightGBM trên 5/5 fold**.
+    - Tổng hợp OOF: **Mean QWK = `0.7772`** (`0.7770 ± 0.0051`), **RMSE (0–10) = `1.2618`**, **MAE (0–10) = `0.9492`**, Overall $r$ = `0.8434`, Spearman $\rho$ = `0.8393`, **Mean 3-Trait $r$ = `0.8053`** (`Grammar=0.8004`, `Vocab=0.7906`, `Coherence=0.8248`).
+    - QWK từng Set: `S1=0.8087`, `S2=0.7050` (`+0.033`), `S3=0.7006`, `S4=0.8151` (`+0.043`), `S5=0.8032`, `S6=0.8123` (`+0.026`), `S7=0.8302` (`+0.034`), `S8=0.7425` (`+0.021`).
+    - **Luận điểm chuyển tiếp sang M3:** Set 1 (`43.3% > 512 tok`) và Set 8 (`83.4% > 512 tok`) bị giới hạn bởi cắt đuôi `max_length=512` của BERT → chứng minh thực nghiệm sự cần thiết của `microsoft/deberta-v3-base (max_length=768) + Sliding Window` ở M3.
+- **Trạng thái Taskboard:** **`15 / 41`** (M0: `3/3` ✅, M1: `7/7` ✅, **M2: `5/5` ✅** — đã hoàn thành thêm: `T2.4`, `T2.5`).
+- **Việc cần làm ở phiên kế tiếp:**
+  1. **Chuyển sang Milestone M3 (`T3.1`–`T3.6`):** Viết `training/03_train_deberta_v3.py` (`microsoft/deberta-v3-base` Multi-Task `max_length=768`, kế thừa cơ chế resume từng fold/epoch), huấn luyện 5-Fold CV & LOPO, phân tích lỗi và xuất ONNX INT8.
+  2. Hoặc triển khai song song **Milestone M4 (`T4.1`–`T4.7`)**: hoàn thiện các module lõi cục bộ (`file_parser.py`, `scorer.py`, `feedback.py`, `db.py`) chạy nhanh ngay trên máy.
+
+---
+
 ## Mẫu ghi nhật ký cho các phiên tiếp theo (Template)
 
 ```markdown

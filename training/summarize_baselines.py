@@ -106,15 +106,16 @@ def main() -> None:
             linewidth=0.4,
             label=f"{short_label} (Mean={m['mean_qwk']:.4f})",
         )
-        # Gắn nhãn giá trị cho cột Mean
+        # Gắn nhãn giá trị cho cột Mean (xoay dọc gọn tránh chạm nhau)
         h_mean = bars[-1].get_height()
         ax1.text(
             bars[-1].get_x() + bars[-1].get_width() / 2,
-            h_mean + 0.012,
+            h_mean + 0.010,
             f"{h_mean:.3f}",
             ha="center",
             va="bottom",
-            fontsize=8.2,
+            rotation=90,
+            fontsize=8.0,
             fontweight="bold",
             color="#0F172A",
         )

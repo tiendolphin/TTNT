@@ -661,7 +661,7 @@ def run_baseline2_bert_cv(
     import gc
     import torch
     import torch.nn as nn
-    from torch.utils.data import DataLoader, Dataset
+    from torch.utils.data import DataLoader, Dataset, Sampler
     from transformers import AutoModel, AutoTokenizer, get_cosine_schedule_with_warmup
 
     from training.losses_and_metrics import WeightedMaskedMultiTaskLoss
@@ -718,6 +718,30 @@ def run_baseline2_bert_cv(
                 item["token_type_ids"] = self.token_type_ids[idx]
             return item
 
+    class LengthGroupedBatchSampler(Sampler[list[int]]):
+        """Gom nhóm bài có độ dài tương đương vào cùng micro-batch (kèm nhiễu ngẫu nhiên) rồi xáo trộn thứ tự batch mỗi epoch."""
+
+        def __init__(self, lengths: list[int], bsz: int, base_seed: int) -> None:
+            self.lengths = np.asarray(lengths, dtype=np.float64)
+            self.bsz = int(bsz)
+            self.base_seed = int(base_seed)
+            self.epoch = 0
+
+        def set_epoch(self, epoch: int) -> None:
+            self.epoch = int(epoch)
+
+        def __iter__(self):
+            rng = np.random.default_rng(self.base_seed + self.epoch * 997)
+            # Thêm nhiễu ±15% độ dài để thành phần mẫu trong batch thay đổi tự nhiên qua mỗi epoch
+            noisy_len = self.lengths + rng.uniform(-32.0, 32.0, size=len(self.lengths))
+            order = np.argsort(noisy_len)
+            batches = [order[i:i + self.bsz].tolist() for i in range(0, len(order), self.bsz)]
+            rng.shuffle(batches)
+            yield from batches
+
+        def __len__(self) -> int:
+            return (len(self.lengths) + self.bsz - 1) // self.bsz
+
     pad_id = tokenizer.pad_token_id if tokenizer.pad_token_id is not None else 0
 
     def dynamic_pad_collate(batch: list[dict[str, Any]]) -> dict[str, torch.Tensor]:
@@ -753,9 +777,22 @@ def run_baseline2_bert_cv(
 
         def __init__(self, pretrained_name: str, enable_ckpt: bool = True) -> None:
             super().__init__()
-            self.encoder = AutoModel.from_pretrained(pretrained_name)
-            if enable_ckpt and hasattr(self.encoder, "gradient_checkpointing_enable"):
-                self.encoder.gradient_checkpointing_enable()
+            load_kwargs: dict[str, Any] = {}
+            if "use_kernels" in inspect.signature(AutoModel.from_pretrained).parameters:
+                load_kwargs["use_kernels"] = False
+            self.encoder = AutoModel.from_pretrained(pretrained_name, **load_kwargs)
+            if hasattr(self.encoder, "set_use_kernels"):
+                try:
+                    self.encoder.set_use_kernels(False)
+                except Exception:
+                    pass
+            if enable_ckpt:
+                if hasattr(self.encoder.config, "use_cache"):
+                    self.encoder.config.use_cache = False
+                if hasattr(self.encoder, "activation_checkpointing_enable"):
+                    self.encoder.activation_checkpointing_enable()
+                elif hasattr(self.encoder, "gradient_checkpointing_enable"):
+                    self.encoder.gradient_checkpointing_enable()
             hidden_size = int(self.encoder.config.hidden_size)
             self.head = nn.Sequential(
                 nn.Dropout(0.2),
@@ -862,10 +899,11 @@ def run_baseline2_bert_cv(
             w_all[va_idx_sorted],
         )
 
+        train_lengths = [len(ids) for ids in train_ds.input_ids]
+        train_batch_sampler = LengthGroupedBatchSampler(train_lengths, bsz=batch_size, base_seed=seed + fold)
         train_loader = DataLoader(
             train_ds,
-            batch_size=batch_size,
-            shuffle=True,
+            batch_sampler=train_batch_sampler,
             collate_fn=dynamic_pad_collate,
             num_workers=0,
             pin_memory=(device.type == "cuda"),
@@ -919,11 +957,37 @@ def run_baseline2_bert_cv(
         best_epoch = 0
         no_improve = 0
         history: list[dict[str, Any]] = []
+        start_epoch = 1
+        prior_fold_seconds = 0.0
+        resume_ckpt_path = output_dir / f"_resume_bert_fold{fold}.pt"
+
+        # Khôi phục tự động giữa chừng nếu fold bị ngắt sau một epoch trước đó
+        if resume and max_samples_per_fold is None and resume_ckpt_path.exists():
+            ckpt = torch.load(resume_ckpt_path, map_location=device, weights_only=False)
+            model.load_state_dict(ckpt["model_state"])
+            optimizer.load_state_dict(ckpt["optimizer_state"])
+            scheduler.load_state_dict(ckpt["scheduler_state"])
+            if amp_enabled and "scaler_state" in ckpt:
+                scaler.load_state_dict(ckpt["scaler_state"])
+            best_qwk = float(ckpt["best_qwk"])
+            best_val_preds = ckpt["best_val_preds"]
+            best_metrics = ckpt["best_metrics"]
+            best_epoch = int(ckpt["best_epoch"])
+            no_improve = int(ckpt["no_improve"])
+            history = list(ckpt["history"])
+            start_epoch = int(ckpt["epoch"]) + 1
+            prior_fold_seconds = float(ckpt.get("elapsed_seconds", 0.0))
+            print(
+                f"  -> Đã khôi phục checkpoint tạm giữa fold từ Epoch {start_epoch - 1}/{epochs} "
+                f"(best QWK={best_qwk:.4f} tại Epoch {best_epoch})",
+                flush=True,
+            )
 
         if device.type == "cuda":
             torch.cuda.reset_peak_memory_stats(device)
 
-        for epoch in range(1, epochs + 1):
+        for epoch in range(start_epoch, epochs + 1):
+            train_batch_sampler.set_epoch(epoch)
             ep_start = time.perf_counter()
             model.train()
             optimizer.zero_grad(set_to_none=True)
@@ -955,10 +1019,12 @@ def run_baseline2_bert_cv(
                 if step % grad_accum == 0 or step == n_batches:
                     scaler.unscale_(optimizer)
                     torch.nn.utils.clip_grad_norm_(model.parameters(), max_norm=1.0)
+                    old_scale = scaler.get_scale()
                     scaler.step(optimizer)
                     scaler.update()
                     optimizer.zero_grad(set_to_none=True)
-                    scheduler.step()
+                    if (not amp_enabled) or (scaler.get_scale() >= old_scale):
+                        scheduler.step()
 
             val_preds_sorted = predict_loader(model, val_loader)
             val_preds = val_preds_sorted[va_inv_order]
@@ -1009,11 +1075,32 @@ def run_baseline2_bert_cv(
                     torch.save(model.state_dict(), ckpt_dir / "model.pt")
             else:
                 no_improve += 1
-                if no_improve >= patience:
-                    print(f"  -> Early stopping tại epoch {epoch} (tốt nhất ở epoch {best_epoch}: QWK={best_qwk:.4f})", flush=True)
-                    break
 
-        fold_sec = time.perf_counter() - fold_start
+            # Lưu checkpoint tạm sau mỗi epoch để an toàn khôi phục nếu server restart giữa chừng
+            if resume and max_samples_per_fold is None and epoch < epochs and no_improve < patience:
+                torch.save(
+                    {
+                        "epoch": epoch,
+                        "model_state": model.state_dict(),
+                        "optimizer_state": optimizer.state_dict(),
+                        "scheduler_state": scheduler.state_dict(),
+                        "scaler_state": scaler.state_dict(),
+                        "best_qwk": best_qwk,
+                        "best_val_preds": best_val_preds,
+                        "best_metrics": best_metrics,
+                        "best_epoch": best_epoch,
+                        "no_improve": no_improve,
+                        "history": history,
+                        "elapsed_seconds": prior_fold_seconds + (time.perf_counter() - fold_start),
+                    },
+                    resume_ckpt_path,
+                )
+
+            if no_improve >= patience:
+                print(f"  -> Early stopping tại epoch {epoch} (tốt nhất ở epoch {best_epoch}: QWK={best_qwk:.4f})", flush=True)
+                break
+
+        fold_sec = prior_fold_seconds + (time.perf_counter() - fold_start)
         total_train_seconds += fold_sec
         assert best_val_preds is not None and best_metrics is not None
         oof_preds[va_idx] = best_val_preds
@@ -1042,6 +1129,9 @@ def run_baseline2_bert_cv(
             df_f_oof.to_csv(fold_oof_path, index=False, encoding="utf-8-sig")
             with open(fold_json_path, "w", encoding="utf-8") as f:
                 json.dump(fold_summary, f, ensure_ascii=False, indent=2)
+            # Xóa checkpoint tạm giữa fold sau khi đã lưu hoàn chỉnh OOF & metrics
+            if resume_ckpt_path.exists():
+                resume_ckpt_path.unlink()
 
         # Giải phóng VRAM sạch giữa các fold
         del model, optimizer, scheduler, scaler, train_ds, val_ds, train_loader, val_loader
@@ -1153,9 +1243,9 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--bert-name", type=str, default="bert-base-uncased", help="Tên checkpoint HuggingFace.")
     parser.add_argument("--max-length", type=int, default=512, help="Độ dài tối đa token của BERT (mặc định 512).")
     parser.add_argument("--epochs", type=int, default=4, help="Số epoch tối đa mỗi fold (mặc định 4).")
-    parser.add_argument("--batch-size", type=int, default=4, help="Micro-batch size trên GPU (mặc định 4 cho 4GB VRAM).")
-    parser.add_argument("--eval-batch-size", type=int, default=16, help="Batch size khi đánh giá validation.")
-    parser.add_argument("--grad-accum", type=int, default=4, help="Số bước tích lũy gradient (effective bs = bs * accum).")
+    parser.add_argument("--batch-size", type=int, default=8, help="Micro-batch size trên GPU (mặc định 8 cho 4GB VRAM với grad checkpointing).")
+    parser.add_argument("--eval-batch-size", type=int, default=32, help="Batch size khi đánh giá validation.")
+    parser.add_argument("--grad-accum", type=int, default=2, help="Số bước tích lũy gradient (effective bs = bs * accum).")
     parser.add_argument("--backbone-lr", type=float, default=2e-5, help="Learning rate cho encoder BERT.")
     parser.add_argument("--head-lr", type=float, default=1e-4, help="Learning rate cho Multi-Task Regression Head.")
     parser.add_argument("--patience", type=int, default=2, help="Số epoch Early Stopping theo Val Mean QWK.")
