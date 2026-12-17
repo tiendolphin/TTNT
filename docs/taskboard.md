@@ -18,17 +18,17 @@
 | **M0** | Khởi tạo dự án & Tài liệu đặc tả | `3 / 3` | ✅ Hoàn tất | — *(đã xong)* | Có `SYSTEM_SPECIFICATION.md`, `roadmap.md`, `taskboard.md`, `agents.md`, `session_log.md` |
 | **M1** | Dữ liệu ASAP + ASAP++ & EDA | `7 / 7` | ✅ Hoàn tất | — *(đã xong)* | Bộ dữ liệu chuẩn hóa 4 mục tiêu + chia 5-fold & LOPO |
 | **M2** | Huấn luyện 2 Mô hình Baseline | `5 / 5` | ✅ Hoàn tất | — *(đã xong)* | Có bảng QWK/RMSE của TF-IDF/LightGBM & BERT-base |
-| **M3** | Huấn luyện `DeBERTa-v3` & Xuất ONNX | `0 / 6` | ⬜ Chưa bắt đầu | `@Dev` (2) · `@Data` (4) | Mean QWK ≥ 0.78, bản ONNX INT8 chạy CPU < 3.5s/bài |
+| **M3** | Huấn luyện `DeBERTa-v3` & Xuất ONNX | `1 / 6` | 🔄 Đang làm | `@Dev` (1) · `@Data` (4) | Mean QWK ≥ 0.78, bản ONNX INT8 chạy CPU < 3.5s/bài |
 | **M4** | Lập trình các Module Lõi Cục bộ | `0 / 7` | ⬜ Chưa bắt đầu | `@Dev` (7) | `file_parser`, `scorer`, `feedback`, `db` chạy pass unit test |
 | **M5** | Giao diện Desktop `ttkbootstrap` (`main.py`) | `0 / 7` | ⬜ Chưa bắt đầu | `@Dev` (7) | Chạy `python main.py` mượt đủ 4 Tab + Xuất CSV |
 | **M6** | Kiểm thử thực tế, QA Demo & Báo cáo TTNT | `0 / 6` | ⬜ Chưa bắt đầu | `@Data` (4) · `@Both` (2) | Pass 100% kịch bản demo & hoàn tất báo cáo/slide |
-| **TỔNG** | **Toàn dự án** | **`15 / 41`** | **🔄 Đang triển khai (37%)** | **`26` task còn lại** | — |
+| **TỔNG** | **Toàn dự án** | **`16 / 41`** | **🔄 Đang triển khai (39%)** | **`25` task còn lại** | — |
 
 ### 1.2. Phân vai & Quyền sở hữu tệp (Tránh xung đột Git 100%)
 
 | Nhãn | Vai trò | Nhánh GitHub riêng | Thư mục / Tệp được phép sửa | Đã xong | Còn lại |
 | :---: | :--- | :---: | :--- | :---: | :---: |
-| **`[@Dev]`** | **Thành viên 1 — Chủ nhánh `main` & Lập trình:** viết code mô hình `DeBERTa-v3`, script xuất ONNX, toàn bộ module lõi Python, giao diện Desktop `main.py`, review/merge PR vào `main` và sửa lỗi kỹ thuật. | `dev` *(và quyền merge `main`)* | `*.py`, `training/*.py`, `training/*.ipynb`, `requirements.txt`, `training/requirements-train.txt`, `prompts_asap.json`, `docs/taskboard.md` | `15` | **`16`** |
+| **`[@Dev]`** | **Thành viên 1 — Chủ nhánh `main` & Lập trình:** viết code mô hình `DeBERTa-v3`, script xuất ONNX, toàn bộ module lõi Python, giao diện Desktop `main.py`, review/merge PR vào `main` và sửa lỗi kỹ thuật. | `dev` *(và quyền merge `main`)* | `*.py`, `training/*.py`, `training/*.ipynb`, `requirements.txt`, `training/requirements-train.txt`, `prompts_asap.json`, `docs/taskboard.md` | `16` | **`15`** |
 | **`[@Data]`** | **Thành viên 2 — Nạp dữ liệu, Vận hành train & QA:** quản lý/nạp `dataset/` lên Google Drive/Colab/Kaggle, chạy huấn luyện `DeBERTa-v3` & LOPO, sao lưu & tải trọng số `models/`, tạo bộ mẫu `demo_samples/`, phân tích lỗi, chấm định tính Gemini, test QA & viết `README.md`. | `data` *(tạo PR vào `main`)* | `demo_samples/**`, `training/results/**` *(CSV/JSON từ Colab/Kaggle)*, `docs/reports/**` *(bảng phân tích lỗi / QA / đánh giá Gemini)*, `README.md` | `0` | **`8`** |
 | **`[@Both]`** | **Cả 2 thành viên:** phối hợp viết báo cáo đồ án, làm slide thuyết trình và diễn tập demo. | `dev` + `data` → `main` | Ghép nội dung báo cáo & slide qua Google Docs / Drive | `0` | **`2`** |
 
@@ -131,12 +131,12 @@ git push -u origin dev
 
 ---
 
-### M3: Huấn luyện `DeBERTa-v3-base` Multi-Task & Xuất ONNX *(0 / 6 · `dev` & `data`)*
-- [ ] `T3.1` `[P0]` `[@Dev]` Viết `training/03_train_deberta_v3.py`: kiến trúc `microsoft/deberta-v3-base` + Attention-masked Mean Pooling + Multi-Task Regression Head (4 đầu ra Sigmoid), hỗ trợ `max_length = 768`, Mixed Precision `fp16`, Gradient Accumulation và tự động `--resume` từng fold/epoch. *(Ưu tiên làm đầu tiên để mở khóa cho `[@Data]`.)*
+### M3: Huấn luyện `DeBERTa-v3-base` Multi-Task & Xuất ONNX *(1 / 6 · `dev` & `data`)*
+- [x] `T3.1` `[P0]` `[@Dev]` Viết `training/03_train_deberta_v3.py`: kiến trúc `microsoft/deberta-v3-base` + Attention-masked Mean Pooling + Multi-Task Regression Head (4 đầu ra Sigmoid), hỗ trợ `max_length = 768`, Mixed Precision `fp16`/`bf16`, Gradient Accumulation, Sliding Window đánh giá, `--mode cv`/`lopo`/`error-analysis`, tự động `--resume` nguyên tử từng fold/epoch và kèm notebook 1-click `training/colab_train_deberta_v3.ipynb`. *(Đã mở khóa cho `[@Data]` chạy `T3.2`–`T3.4`.)*
 - [ ] `T3.2` `[P0]` `[@Data]` Nạp `dataset/processed/asap_prepared.csv` lên Google Drive / Colab / Kaggle GPU và chạy huấn luyện `DeBERTa-v3-base` theo kịch bản **5-Fold Stratified CV** bằng script của `T3.1`; sao lưu checkpoint tốt nhất theo Validation Mean QWK vào Drive và nộp lại các tệp `metrics.json` + `oof.csv`. *(`[@Dev]` hỗ trợ nếu gặp lỗi code/OOM.)*
 - [ ] `T3.3` `[P1]` `[@Data]` Chạy đánh giá **Cross-Prompt LOPO** (8 tập giữ lại từng bộ đề chưa thấy) trên Colab/Kaggle GPU bằng cờ LOPO của `T3.1`, thu thập file kết quả JSON/CSV và điền số liệu vào Mục 4.1.
 - [ ] `T3.4` `[P1]` `[@Data]` Chạy phân tích lỗi (*Error Analysis*): lọc 10–15 bài có sai số lớn nhất giữa điểm `DeBERTa-v3` và điểm giám khảo từ file OOF CSV; đọc nội dung bài và phân loại nguyên nhân (bài quá dài, lạc đề, lỗi viết tắt, chấm gắt...) thành bảng cho báo cáo.
-- [ ] `T3.5` `[P0]` `[@Dev]` Viết và chạy `training/export_onnx.py`: chuyển đổi checkpoint tốt nhất từ `T3.2` sang ONNX + lượng tử hóa **INT8**, kiểm chứng độ sụt giảm QWK < 0.005 so với bản PyTorch gốc.
+- [ ] `T3.5` `[P0]` `[@Dev]` Viết và chạy `training/export_onnx.py`: chuyển đổi checkpoint tốt nhất từ `T3.2` sang ONNX + lượng tử hóa **INT8**, kiểm chứng độ sụt giảm QWK < 0.005 so với bản PyTorch gốc. *(Code & kiểm thử end-to-end đã hoàn tất, kèm `--benchmark-only` cho `T3.6` — chờ checkpoint thật từ `T3.2` để chạy chốt QWK.)*
 - [ ] `T3.6` `[P0]` `[@Data]` Tải thư mục trọng số đã xuất (`models/deberta_aes_onnx/` + tokenizer) từ Drive về đúng đường dẫn trên máy cá nhân, kiểm tra đủ tệp và ghi nhận kết quả đo tốc độ suy luận CPU + RAM (mục tiêu ≤ 3.5 giây/bài, RAM ≤ 1.5 GB).
 
 ---
@@ -216,4 +216,5 @@ git push -u origin dev
 | 2026-12-16 | `[@Dev]` | `T2.3` | Viết và chạy **Baseline 1** trong `training/02_train_baselines.py` (5-Fold CV): **Ridge** đạt Mean QWK `0.7511` (`RMSE10=1.3061`, `3-Trait r=0.7783`), **LightGBM** đạt Mean QWK `0.7602` (`RMSE10=1.2990`, `3-Trait r=0.7697`). | Chuyển sang `T2.4` và `T2.5`. |
 | 2026-12-17 | `[@Dev]` | `T2.4`, `T2.5` (**Đóng cổng M2**) | Cài `torch 2.11.0+cu128` + `transformers 5.27.1`, xác nhận **25/25 unit test** pass (kể cả autograd PyTorch). Huấn luyện đủ **5-Fold CV** **Baseline 2 (`bert-base-uncased`)** trên RTX 3050: **Mean QWK = `0.7772`** (`0.7770±0.0051`), **RMSE10 = `1.2618`**, **3-Trait TB `r=0.8053`**. Xuất `fig08_m2_baselines_comparison.png`. **Hoàn tất Milestone M2 (`5/5`)**. | Chuyển sang **M3** & **M4**. |
 | 2026-12-17 | `[@Both]` | Phân công lại Taskboard & Nhánh Git | Bổ sung thành viên 2 **`[@Data]`** phụ trách nạp dữ liệu, vận hành train Colab/Kaggle, `demo_samples/`, QA & đánh giá; **`[@Dev]`** làm chủ nhánh `main` và tập trung 100% viết code (`16` task code, `8` task dữ liệu/QA, `2` task phối hợp). Thiết lập nhánh song song `dev` và `data` chống xung đột. | Đợt 1: `[@Dev]` viết `T3.1` trên `dev`; `[@Data]` tạo `demo_samples/` (`T6.1`) trên `data` & upload `asap_prepared.csv` lên Drive. |
+| 2026-12-17 | `[@Dev]` | `T3.1` ✅ & code `T3.5` *(nhánh `dev`)* | Hoàn thiện `training/03_train_deberta_v3.py` (CV + LOPO + Error Analysis Top-20 + Sliding Window + `fp16/bf16` + resume nguyên tử + bundle `safetensors`), `training/export_onnx.py` (ONNX FP32 → INT8 + `head_weights.npz` + kiểm chứng QWK + `--benchmark-only`), notebook 1-click `training/colab_train_deberta_v3.ipynb` cho `[@Data]` và `training/test_m3_pipeline.py` (pass 100%, `ΔQWK=0.00000`, `max diff FP32=0.000000`, pass `fp16`/`bf16`). | Merge PR `dev → main` để `[@Data]` chạy `T3.2`–`T3.4` trên Colab/Kaggle GPU; `[@Dev]` chuyển sang code song song **M4** (`T4.1`–`T4.7`) trên nhánh `dev`. |
 | _YYYY-MM-DD_ | — | — | — | — |

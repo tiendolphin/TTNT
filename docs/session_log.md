@@ -225,6 +225,27 @@
 
 ---
 
+## Phiên #11 — 2026-12-17
+- **Mục tiêu phiên:**
+  - Tổ chức lại quy trình làm việc nhóm 2 thành viên (`[@Dev]` lập trình & chủ nhánh `main`, `[@Data]` nạp dữ liệu/vận hành train/QA), thiết lập nhánh song song `dev` và `data` trên GitHub.
+  - Trên nhánh `dev`, hoàn thiện toàn bộ phần mã nguồn **Milestone M3** thuộc trách nhiệm `[@Dev]` (`T3.1` hoàn tất + `T3.5` viết & test xong chờ checkpoint thật từ `T3.2`) và tạo notebook 1-click bàn giao cho `[@Data]`.
+- **Các tệp đã tạo / cập nhật (trên nhánh `dev`):**
+  - `training/03_train_deberta_v3.py` (`T3.1` ✅): Kiến trúc `DebertaV3MultiTaskRegressor` (Attention-Masked Mean Pooling + Multi-Task Head 4 Sigmoid, tự nhận `type_vocab_size`, `use_kernels=False` offline-safe cho `transformers 5.x`, `activation_checkpointing_enable` với `use_reentrant=False`), `max_length=768`, `--precision {auto,fp16,bf16,fp32}`, `LengthGroupedBatchSampler` + dynamic padding, lưu/nạp bundle `model.safetensors` offline (`save_model_bundle` / `load_model_bundle`), `predict_single_sliding_window()`, tự động `--resume` nguyên tử sau từng epoch/fold (`_resume_*.pt`), hỗ trợ `--mode cv` (`T3.2`), `--mode lopo` (`T3.3`), `--keep-only-best-overall`, và tự xuất `error_analysis_top20.csv` (`T3.4`).
+  - `training/export_onnx.py` (`T3.5` — code & test xong): Xuất ONNX FP32 (`scores [B,4]`, `pooled [B,H]`, dynamic batch/seq_len) → lượng tử hóa động INT8 (`MatMul`/`Gemm`) -> `model_quantized.onnx`, xuất `head_weights.npz` (~800 KB) để `scorer.py` chạy Sliding Window 100% không cần PyTorch, kiểm chứng độ sụt giảm `QWK < 0.005`, và hỗ trợ `--benchmark-only` đo CPU/RAM cho `T3.6`.
+  - `training/colab_train_deberta_v3.ipynb`: Notebook 12 cell 1-click chạy `T3.2`–`T3.4` (và tùy chọn `T3.5`) trên Google Colab / Kaggle GPU, tự động sao lưu Google Drive.
+  - `training/test_m3_pipeline.py`: Bộ kiểm thử tích hợp offline toàn chuỗi M3 (dùng `DebertaV2Config` thu nhỏ, đúng kiến trúc Disentangled Attention).
+  - Cập nhật `training/requirements-train.txt` (thêm `protobuf`, `tiktoken`, `onnxscript`), `training/README.md`, `docs/taskboard.md` (`16 / 41` — 39%, M3: `1/6`) và `docs/session_log.md`.
+  - Cài `protobuf 7.37.0`, `onnx 1.23.2`, `onnxruntime 1.32.0`, `onnxscript 0.7.2` vào `.venv`.
+- **Kết quả kiểm thử:**
+  - `python -m unittest training/test_m3_pipeline.py -v`: **PASS 100%** (`9.390s` — `[PAD]` invariance `< 1e-5`, bundle `safetensors` round-trip `< 1e-6`, Sliding Window, CV + `--resume` + `best_overall/` + `error_analysis_top20.csv`, LOPO zero-leakage, ONNX INT8 `max |PyTorch - ONNX FP32| = 0.000000`, `max |PyTorch head - NumPy head| = 0.000000`, `ΔQWK = +0.00000`, và `--benchmark-only`).
+  - Smoke test `fp16` (T4) và `bf16` (Ampere) kèm gradient checkpointing trên `dataset/processed/asap_prepared.csv`: **PASS 100%** (0 cảnh báo).
+- **Trạng thái Taskboard:** **`16 / 41`** (M0: `3/3` ✅, M1: `7/7` ✅, M2: `5/5` ✅, M3: `1/6` 🔄 — đã hoàn thành thêm: `T3.1`; `T3.5` xong code chờ checkpoint `T3.2`).
+- **Việc cần làm ở phiên kế tiếp:**
+  1. `[@Dev]` mở & merge PR `dev → main` (và chia sẻ `dataset/processed/asap_prepared.csv` qua Google Drive) để `[@Data]` pull về chạy `T3.2`–`T3.4`.
+  2. `[@Dev]` tiếp tục code **Milestone M4** (`T4.1`–`T4.7`: `file_parser.py`, `scorer.py`, `feedback.py`, `db.py`, `test_pipeline.py`) trên nhánh `dev` song song với `[@Data]`.
+
+---
+
 ## Mẫu ghi nhật ký cho các phiên tiếp theo (Template)
 
 ```markdown
