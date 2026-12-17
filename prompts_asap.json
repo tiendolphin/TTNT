@@ -1,0 +1,82 @@
+[
+  {
+    "asap_set_id": 1,
+    "code": "ASAP_1",
+    "genre": "Persuasive",
+    "grade_level": 8,
+    "title": "Set 1 — Effects of Computers on People",
+    "prompt_text": "Write a persuasive letter to a local newspaper expressing your opinion on how computers affect people's daily lives, relationships, and society, supporting your argument with clear reasons and examples.",
+    "raw_min": 2,
+    "raw_max": 12
+  },
+  {
+    "asap_set_id": 2,
+    "code": "ASAP_2",
+    "genre": "Persuasive",
+    "grade_level": 10,
+    "title": "Set 2 — Censorship in Public Libraries",
+    "prompt_text": "Write a persuasive essay taking a clear stance on whether public libraries should censor or remove books, magazines, and other media that some people find offensive.",
+    "raw_min": 1,
+    "raw_max": 6
+  },
+  {
+    "asap_set_id": 3,
+    "code": "ASAP_3",
+    "genre": "Source-Dependent",
+    "grade_level": 10,
+    "title": "Set 3 — Setting and Challenges for the Cyclist",
+    "prompt_text": "Based on the source reading passage about a desert cycling journey, explain how specific environmental features of the setting create difficulties and influence the cyclist's actions.",
+    "raw_min": 0,
+    "raw_max": 3
+  },
+  {
+    "asap_set_id": 4,
+    "code": "ASAP_4",
+    "genre": "Source-Dependent",
+    "grade_level": 10,
+    "title": "Set 4 — Purpose of the Concluding Paragraph",
+    "prompt_text": "Based on the short story reading passage, analyze why the author ends the narrative with the main character resolving to retake the driving test in the spring.",
+    "raw_min": 0,
+    "raw_max": 3
+  },
+  {
+    "asap_set_id": 5,
+    "code": "ASAP_5",
+    "genre": "Source-Dependent",
+    "grade_level": 8,
+    "title": "Set 5 — Mood Created in the Memoir",
+    "prompt_text": "Based on the memoir excerpt about family and personal memories, describe the overall mood created by the author and support your response with details from the text.",
+    "raw_min": 0,
+    "raw_max": 4
+  },
+  {
+    "asap_set_id": 6,
+    "code": "ASAP_6",
+    "genre": "Source-Dependent",
+    "grade_level": 10,
+    "title": "Set 6 — Obstacles to Dirigible Docking",
+    "prompt_text": "Based on the historical reading passage about the Empire State Building's mooring mast, explain the engineering and safety obstacles builders faced when attempting to dock airships there.",
+    "raw_min": 0,
+    "raw_max": 4
+  },
+  {
+    "asap_set_id": 7,
+    "code": "ASAP_7",
+    "genre": "Narrative",
+    "grade_level": 7,
+    "title": "Set 7 — A Story About Patience",
+    "prompt_text": "Write a narrative essay about patience, describing a real or imagined experience in which you or someone you know had to remain patient.",
+    "raw_min": 0,
+    "raw_max": 30
+  },
+  {
+    "asap_set_id": 8,
+    "code": "ASAP_8",
+    "genre": "Narrative",
+    "grade_level": 10,
+    "title": "Set 8 — A True Story Involving Laughter",
+    "prompt_text": "Write a narrative essay telling a true story in which laughter played a meaningful role, illustrating how humor affected the people or outcome of the event.",
+    "raw_min": 0,
+    "raw_max": 60
+  }
+]

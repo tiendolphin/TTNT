@@ -1,0 +1,38 @@
+# Môi trường Python & IDE
+__pycache__/
+*.py[cod]
+*$py.class
+.venv/
+venv/
+env/
+.idea/
+.vscode/
+.ipynb_checkpoints/
+
+# Biến môi trường & Khóa API (tuyệt đối không commit)
+.env
+
+# Dữ liệu huấn luyện & Tệp trọng số lớn
+dataset/raw/*
+!dataset/raw/README.md
+dataset/processed/*
+!dataset/processed/.gitkeep
+models/*
+!models/README.md
+*.onnx
+*.safetensors
+*.pt
+*.pth
+*.bin
+*.keras
+*.h5
+
+# Dữ liệu kết quả chạy cục bộ
+ketqua_chamdiem.csv
+
+# Thư mục mẫu tham khảo cục bộ
+DemoProject/
+
+# Tệp hệ điều hành
+.DS_Store
+Thumbs.db

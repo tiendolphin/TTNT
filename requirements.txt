@@ -1,0 +1,22 @@
+# Giao diện Desktop & Biểu đồ
+ttkbootstrap>=1.10.1
+matplotlib>=3.9.0
+
+# Đọc tệp bài luận đa định dạng (.docx, .pdf)
+python-docx>=1.1.2
+PyMuPDF>=1.24.0
+
+# Suy luận AI cục bộ (DeBERTa-v3 PyTorch / ONNX Runtime)
+transformers>=4.44.0
+sentencepiece>=0.2.0
+torch>=2.3.0
+onnxruntime>=1.18.0
+
+# Giải thích chi tiết bằng Gemini API & Cấu hình .env
+google-genai>=1.0.0
+python-dotenv>=1.0.1
+
+# Xử lý dữ liệu, CSV & Thống kê
+pandas>=2.2.0
+numpy>=1.26.0
+scikit-learn>=1.5.0

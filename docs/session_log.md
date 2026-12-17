@@ -1,0 +1,216 @@
+# Nhật ký Phiên làm việc (Session Log)
+
+> File này ghi lại lịch sử tiến độ, các quyết định kỹ thuật và bước tiếp theo sau mỗi phiên làm việc để bạn (và AI agent) có thể tiếp nối công việc ngay lập tức mà không mất ngữ cảnh.  
+> **Liên kết nhanh:** [SYSTEM_SPECIFICATION.md](./SYSTEM_SPECIFICATION.md) | [roadmap.md](./roadmap.md) | [taskboard.md](./taskboard.md) | [agents.md](./agents.md)
+
+---
+
+## Phiên #01 — 2026-12-14
+- **Mục tiêu phiên:**
+  - Brainstorming yêu cầu hệ thống chấm điểm bài luận tiếng Anh (AES) cho đồ án môn TTNT.
+  - Tham khảo mô hình triển khai cục bộ của `DemoProject/` và hoàn thiện đặc tả, lộ trình, taskboard, quy tắc agent và khung thư mục dự án.
+- **Các tệp đã tạo / cập nhật:**
+  - Thư mục `docs/` chứa gọn 5 tài liệu quản lý dự án:
+    - `docs/SYSTEM_SPECIFICATION.md` (v2.0): Đặc tả đầy đủ kiến trúc **Python Desktop App (`ttkbootstrap` + CSV)**, bài toán ASAP + ASAP++ (ánh xạ 3 tiêu chí Ngữ pháp / Từ vựng / Độ mạch lạc + Masked Multi-Task Loss), mô hình lai (`DeBERTa-v3-base` ONNX local + Gemini API Score-grounded + Local Fallback), Baseline đối chứng và hợp đồng module.
+    - `docs/roadmap.md`: Lộ trình 6 Milestone (M1–M6), sơ đồ phụ thuộc Mermaid, cổng kiểm duyệt và bảng quản trị rủi ro.
+    - `docs/taskboard.md`: 41 đầu việc chi tiết (`T0.1`–`T6.6`), Checklist QA 8 kịch bản demo và bảng ghi nhận thực nghiệm QWK/RMSE.
+    - `docs/agents.md`: Quy tắc kiến trúc và hướng dẫn làm việc cho AI Agent.
+    - `docs/session_log.md`: Khởi tạo nhật ký phiên làm việc (file này).
+  - Khung thư mục & tệp khởi tạo (`T1.1`, `T1.3`): `.gitignore`, `.env.example`, `requirements.txt`, `README.md`, `prompts_asap.json` (đủ 8 đề ASAP), `file_parser.py`, `scorer.py`, `feedback.py`, `db.py`, `main.py`, các thư mục `models/`, `dataset/raw/`, `dataset/processed/`, `demo_samples/`, và `training/` (kèm khung script huấn luyện + `requirements-train.txt`).
+- **Quyết định kỹ thuật quan trọng đã chốt:**
+  1. **Kiến trúc Desktop 100% Python:** Bỏ FastAPI/Next.js/SQLite để chạy thẳng 1 lệnh `python main.py` như `DemoProject/` (tham khảo `DemoProject/main.py` & `DemoProject/db.py`, giữ nguyên không chỉnh sửa `DemoProject/`).
+  2. **Lưu trữ CSV an toàn:** Dùng `ketqua_chamdiem.csv` (16 cột, `utf-8-sig`, `QUOTE_ALL`), xuất báo cáo lọc gọn 14 cột mở thẳng trên Excel Windows không lỗi tiếng Việt.
+  3. **Chiến lược AI Lai:** `DeBERTa-v3-base` (xuất ONNX INT8 chạy CPU cục bộ) chấm 4 điểm chuẩn hóa 0–10 + `Gemini API` sinh giải thích theo điểm số + tự động `Local Fallback` khi offline.
+  4. **Đánh giá học thuật TTNT:** So sánh 3 cấu hình (*TF-IDF/LightGBM*, *BERT-base*, *DeBERTa-v3-base*) trên cùng 5-Fold Stratified CV & Cross-Prompt LOPO theo QWK, RMSE, MAE, Pearson $r$.
+- **Trạng thái Taskboard:** Hoàn tất **M0 (`3/3`)** và khởi đầu **M1 (`2/7` — xong `T1.1`, `T1.3`)** → Tổng **`5 / 41`** tác vụ.
+- **Việc cần làm ở Phiên #02 (Next Steps):**
+  1. (`T1.2`) Tải dữ liệu Kaggle ASAP (`training_set_rel3.tsv`) và bộ nhãn ASAP++ đặt vào `dataset/raw/`.
+  2. (`T1.4` – `T1.7`) Xây dựng & chạy `training/01_eda_and_prepare_data.ipynb` để tạo tập dữ liệu sạch `dataset/processed/asap_prepared.csv` (chia sẵn 5-fold + LOPO).
+  3. Song song có thể triển khai trước các module cục bộ ở **M4** (`file_parser.py`, `db.py`, `feedback.py`) để test sớm ngay trên máy.
+
+---
+
+## Phiên #02 — 2026-12-14
+- **Mục tiêu phiên:**
+  - Hoàn thành `T1.2`: Tải bộ dữ liệu gốc Kaggle ASAP (`training_set_rel3.tsv`) và bộ nhãn thành phần chính thức **ASAP++** (Sets 1–6) đặt vào `dataset/raw/`, đồng thời kiểm chứng tính toàn vẹn và độ khớp `essay_id`.
+- **Các tệp đã tải / cập nhật:**
+  - `dataset/raw/training_set_rel3.tsv` (16.337.165 bytes / 15.58 MB, nguồn mirror công khai Hugging Face `TasfiaS/ASAP-AES`, định dạng gốc Kaggle ASAP-AES).
+  - `dataset/raw/asap_pp_traits/Prompt-1.csv` đến `Prompt-6.csv` (nguồn chính thức LREC 2018 của Sandeep Mathias tại `https://lwsam.github.io/ASAP++/`).
+  - Cập nhật `docs/taskboard.md` (đánh dấu hoàn thành `T1.2`, Dashboard `6 / 41` — 15%) và `docs/session_log.md`.
+- **Kết quả kiểm thử / Xác thực dữ liệu:**
+  - `training_set_rel3.tsv`: **12.978 bài luận** (12.979 dòng gồm header, đủ 28 cột, 0 dòng thiếu cột, 0 dòng thiếu `domain1_score`): Set 1 (`1.783`), Set 2 (`1.800`), Set 3 (`1.726`), Set 4 (`1.772`), Set 5 (`1.805`), Set 6 (`1.800`), Set 7 (`1.569`, đủ trait gốc), Set 8 (`723`, đủ trait gốc).
+  - **ASAP++ (Sets 1–6):** Tổng 10.686 dòng, 0 giá trị thiếu, khớp **10.685 / 10.686** `essay_id` với `training_set_rel3.tsv` (100% ở Sets 1, 3, 4, 5, 6; 1.799/1.800 ở Set 2).
+- **Vấn đề / Đặc thù dữ liệu phát hiện cần xử lý ở `T1.4`–`T1.5`:**
+  1. `training_set_rel3.tsv` mã hóa **`cp1252` / `ISO-8859-1`** (chứa byte `0x92` không phải UTF-8) và Set 4 có dấu ngoặc kép `"` chưa đóng trong nội dung bài luận → khi đọc bằng `pandas.read_csv` phải dùng `sep="\t"`, `encoding="ISO-8859-1"` (hoặc `cp1252`), `quoting=csv.QUOTE_NONE` để không bị nuốt mất 2 dòng Set 4.
+  2. Tên cột ID của ASAP++ khác nhau: `Prompt-1.csv` là `EssayID`, còn `Prompt-2.csv`–`Prompt-6.csv` là `Essay ID` → cần chuẩn hóa khi ghép bảng.
+  3. Lỗi gốc từ bộ ASAP++ (`Prompt-2.csv`): `Essay ID = 4355` bị lặp 2 dòng (dòng 1379–1380) trong khi `4365` không có mặt → giữ nguyên file thô, xử lý ở bước `T1.5` (khử trùng `4355` và gán trọng số mặt nạ trait `w_* = 0` cho `4365`, vẫn giữ `w_overall = 1.0`).
+- **Trạng thái Taskboard:** **`6 / 41`** (M0: `3/3`, M1: `3/7` — đã hoàn thành thêm: `T1.2`).
+- **Việc cần làm ở phiên kế tiếp:**
+  1. (`T1.4` – `T1.7`) Viết và chạy `training/01_eda_and_prepare_data.ipynb`: EDA 8 bộ đề, ghép ASAP + ASAP++ theo đúng 3 lưu ý trên, chuẩn hóa thẻ ẩn danh `@PERSON1`..., chuẩn hóa Min-Max $[0, 1]$ + sinh cột trọng số `w_*`, chia cố định 5-Fold Stratified CV & LOPO rồi xuất `dataset/processed/asap_prepared.csv`.
+  2. Hoặc triển khai song song các module cục bộ ở **M4** (`file_parser.py`, `db.py`, `feedback.py`).
+
+---
+
+## Phiên #03 — 2026-12-14
+- **Mục tiêu phiên:**
+  - Hoàn thành `T1.4`: Xây dựng và chạy thực tế `training/01_eda_and_prepare_data.ipynb` để thống kê số bài, độ dài từ/token, phân bố điểm gốc 8 bộ đề, mật độ thẻ ẩn danh `@ENTITY`, tương quan nhãn thành phần và lưu bộ biểu đồ EDA cho báo cáo TTNT.
+- **Các tệp đã tạo / cập nhật:**
+  - `training/01_eda_and_prepare_data.ipynb`: Notebook EDA đầy đủ cho `T1.4` (đã thực thi và lưu kèm output 10/10 cell) cùng khung chờ sẵn cho `T1.5`–`T1.7`.
+  - Bộ sản phẩm EDA cho báo cáo tại `docs/figures/eda/`:
+    - `fig01_essay_counts_by_set.png`: Số lượng bài luận trên 8 bộ đề phân nhóm thể loại.
+    - `fig02_word_length_distribution.png`: Phân bố độ dài từ theo 8 bộ đề + ngưỡng ngữ cảnh BERT (`512` tok) và DeBERTa-v3 (`768` tok).
+    - `fig03_score_distributions_8sets.png`: Lưới 2×4 phân bố điểm gốc `domain1_score` trên cả 8 bộ đề.
+    - `fig04_anonymized_entities_stats.png`: Top 10 nhóm thẻ ẩn danh `@ENTITY` và tỷ lệ bài có thẻ theo bộ đề.
+    - `fig05_trait_correlations.png`: Heatmap tương quan Pearson $r$ giữa nhãn thành phần (ASAP++ Sets 1–6 & ASAP gốc Sets 7–8) với điểm tổng.
+    - `eda_summary_by_set.csv` & `eda_trait_correlations.csv`: Bảng số liệu thống kê chuẩn `utf-8-sig`.
+  - Khởi tạo `.venv/` (Python 3.14.0, đã bỏ qua trong `.gitignore`) cài đặt `pandas`, `numpy`, `matplotlib`, `seaborn`, `nbformat`, `nbclient`, `ipykernel` để chạy notebook cục bộ.
+  - Cập nhật `docs/taskboard.md` (`7 / 41` — 17%, M1: `4 / 7`) và `docs/session_log.md`.
+- **Kết quả kiểm thử / Phát hiện EDA trọng tâm:**
+  - Toàn bộ **10/10 cell code** thực thi sạch (`Errors/stderr: []`), đã kiểm tra trực quan cả 5 ảnh PNG (chỉnh sửa bố cục legend ở `fig01` và biên trên ở `fig03` đảm bảo 0 chồng chữ).
+  - Độ dài văn bản: toàn tập TB `223.6` từ (trung vị `164`, P95 `588`, Max `1.065`); ước lượng **`82.9%` ≤ 512 tokens** vs **`94.7%` ≤ 768 tokens**; riêng **Set 8** có TB `606.5` từ với **`83.4%` > 512 tokens** và **`58.5%` > 768 tokens** → dẫn chứng định lượng vững chắc cho quyết định chọn `DeBERTa-v3 (max_length=768) + Sliding Window`.
+  - Thực thể ẩn danh: tổng **64.166 lượt** thuộc 14 nhóm (`@CAPS` 57.3%, `@NUM` 11.4%, `@PERSON` 9.5%...), hiện diện ở **93.3%** bài Set 1 và **94.3%** bài Set 8 → cần chuẩn hóa thẻ ở `T1.6`.
+  - Tương quan nhãn thành phần với điểm tổng: `r = 0.60 – 0.81` trên Sets 1–6 (ASAP++) và `r = 0.82 – 0.93` trên Sets 7–8 (ASAP gốc).
+- **Trạng thái Taskboard:** **`7 / 41`** (M0: `3/3`, M1: `4/7` — đã hoàn thành thêm: `T1.4`).
+- **Việc cần làm ở phiên kế tiếp:**
+  1. (`T1.5`) Ghép nhãn ASAP + ASAP++, ánh xạ 4 mục tiêu (`overall`, `grammar`, `vocabulary`, `coherence`), chuẩn hóa Min-Max $[0, 1]$ và sinh 4 cột trọng số mặt nạ `w_*` (bao gồm xử lý ngoại lệ `Prompt-2.csv` ID `4355`/`4365`).
+  2. (`T1.6`) Viết hàm chuẩn hóa thẻ ẩn danh `@PERSON1`, `@ORGANIZATION1`, `@CAPS1`... thành từ tự nhiên, giữ nguyên chính tả/dấu câu gốc.
+  3. (`T1.7`) Chia cố định 5-Fold Stratified CV & Cross-Prompt LOPO, xuất `dataset/processed/asap_prepared.csv`.
+
+---
+
+## Phiên #04 — 2026-12-14
+- **Mục tiêu phiên:**
+  - Hoàn thành `T1.5`: Ghép nhãn ASAP + ASAP++ (Sets 1–6) và nhãn trait gốc (Sets 7–8), ánh xạ về 4 mục tiêu (`y_overall`, `y_grammar`, `y_vocabulary`, `y_coherence`), chuẩn hóa Min-Max $[0, 1]$ theo thang rubric gốc từng bộ đề và sinh 4 cột trọng số mặt nạ (`w_overall`, `w_grammar`, `w_vocabulary`, `w_coherence`).
+- **Các tệp đã tạo / cập nhật:**
+  - `training/01_eda_and_prepare_data.ipynb`: Bổ sung Phần 6 (`T1.5`) gồm `build_merged_multitask_dataset()`, 6 nhóm kiểm thử khẳng định (*assertions*), bảng tổng hợp và biểu đồ `fig06` (đã thực thi toàn bộ 13/13 cell code không lỗi/cảnh báo).
+  - `dataset/processed/asap_targets_t15.csv`: Tệp trung gian sạch (`12.978` dòng × `21` cột, `0` giá trị thiếu), sẵn sàng nối tiếp sang `T1.6` và `T1.7`.
+  - `docs/figures/eda/fig06_normalized_targets_by_set.png` & `docs/figures/eda/t15_normalized_targets_summary.csv`: Biểu đồ 300 DPI & bảng tổng kết phân bố 4 mục tiêu chuẩn hóa $[0, 1]$ và ma trận tương quan 4×4 phục vụ báo cáo TTNT.
+  - Cập nhật `docs/taskboard.md` (`8 / 41` — 20%, M1: `5 / 7`) và `docs/session_log.md`.
+- **Quyết định & Kết quả kiểm thử kỹ thuật (`T1.5`):**
+  - **Chuẩn hóa rubric gốc:** `y_overall` dùng đúng `[raw_min, raw_max]` từ `prompts_asap.json` (kiểm chứng quy đổi ngược khớp 100% — `0/12.978` sai số); nhãn thành phần dùng đúng thang gốc từng bộ đề (`Sets 1–2: [1,6]`, `Sets 3–4: [0,3]`, `Sets 5–6: [0,4]`, `Set 7: [0,6]`, `Set 8: [2,12]` với quy tắc phân xử `2 * rater3_traitK` khi có giám khảo 3).
+  - **Mặt nạ trọng số (`w_*`):** Sets 1, 2 (khớp), 7, 8 dùng `(1.0, 1.0, 1.0, 1.0)`; Sets 3–6 dùng `(1.0, 0.5, 0.5, 0.7)` do ASAP++ gộp Grammar & Vocabulary vào `Language`.
+  - **Ngoại lệ gốc `Prompt-2.csv`:** Khử trùng `essay_id = 4355` bằng trung bình cộng 2 dòng (`6/6`), giữ nguyên `essay_id = 4365` với `w_overall = 1.0`, `w_grammar = w_vocabulary = w_coherence = 0.0` (`has_trait_labels = False`, giá trị giữ chỗ hữu hạn `0.0` tránh lỗi `0.0 * NaN` khi backprop PyTorch).
+  - **Tổng kết:** 12.978 bài có nhãn `y_overall`, 12.977 bài có đủ nhãn cả 4 mục tiêu; 6/6 nhóm assertion pass 100%.
+- **Trạng thái Taskboard:** **`8 / 41`** (M0: `3/3`, M1: `5/7` — đã hoàn thành thêm: `T1.5`).
+- **Việc cần làm ở phiên kế tiếp:**
+  1. (`T1.6`) Viết hàm chuẩn hóa thẻ ẩn danh ASAP (`@PERSON1`, `@ORGANIZATION1`, `@LOCATION1`, `@DATE1`, `@CAPS1`, `@NUM1`...) thành từ tự nhiên, giữ nguyên lỗi chính tả và dấu câu gốc.
+  2. (`T1.7`) Chia tập cố định 5-Fold Stratified CV & Cross-Prompt LOPO, xuất tệp chuẩn cuối cùng `dataset/processed/asap_prepared.csv`.
+
+---
+
+## Phiên #05 — 2026-12-14
+- **Mục tiêu phiên:**
+  - Hoàn thành `T1.6`: Viết hàm chuẩn hóa toàn bộ thẻ ẩn danh đặc thù ASAP (`@PERSON1`, `@ORGANIZATION1`, `@LOCATION1`, `@DATE1`, `@CAPS1`, `@NUM1`...) thành từ tiếng Anh tự nhiên, đồng thời bảo toàn nguyên vẹn lỗi chính tả, stopwords và dấu câu gốc.
+- **Các tệp đã tạo / cập nhật:**
+  - `training/text_preprocessing.py`: Module tái sử dụng gồm `normalize_asap_entities()`, `repair_encoding_artifacts()`, `preprocess_asap_essay()`, `count_asap_entities()` và `summarize_entity_counts()`.
+  - `training/01_eda_and_prepare_data.ipynb`: Bổ sung và thực thi Phần 7 (`T1.6`) trên toàn bộ 12.978 bài luận (15/15 cell code pass, 0 lỗi/cảnh báo).
+  - `dataset/processed/asap_cleaned_t16.csv`: Tệp trung gian sạch (`12.978` dòng × `23` cột gồm `essay_clean` & `word_count_clean`, `0` ô thiếu).
+  - `docs/figures/eda/t16_entity_normalization_examples.csv`: Bảng ví dụ Trước/Sau chuẩn hóa phục vụ báo cáo TTNT.
+  - Cập nhật `docs/taskboard.md` (`9 / 41` — 22%, M1: `6 / 7`) và `docs/session_log.md`.
+- **Quyết định & Kết quả kiểm thử kỹ thuật (`T1.6`):**
+  - **Bao phủ 100% 14 nhóm thẻ ẩn danh (64.166 lượt → 0 còn sót):** `@PERSON` (`Alex`), `@ORGANIZATION` (`the organization`/`organization`), `@LOCATION` (`the city`/`city`), `@DATE` (`the date`/`date`), `@CAPS` (`Term`), `@NUM` (`10`), `@MONTH` (ngữ cảnh `"May"` sau giới từ thời gian/đầu câu, `"may"` cho động từ khuyết thiếu), `@PERCENT` (`50%`), `@TIME` (`3:00`), `@MONEY` (`$50`), `@DR` (`Smith`), `@STATE` (`California`), `@CITY` (`Boston`), `@EMAIL` (`alex@example.com`).
+  - **Sửa lỗi mã hóa không xâm lấn:** Khôi phục toàn bộ >15.000 byte điều khiển `cp1252` (`0x91`–`0x97`, `0x85`) và UTF-8 mojibake (`\xe2\x80\x99`...) về dấu nháy chuẩn (`'`/`"`), giữ nguyên 100% lỗi chính tả (`beleiv`, `definitly`, `greatful`, `drible`), stopwords và dấu câu gốc.
+  - **Kiểm thử:** Pass 15/15 unit test (kể cả sở hữu cách `@PERSON1's`, thẻ dính liền `@MONEY3@NUM3`, chống lặp mạo từ `the @ORGANIZATION1` / `%%` / `$$`) và toàn bộ full-corpus assertions trên 12.978 bài (`0` thẻ sót, `0` ký tự C1 sót, `0` bài rỗng).
+- **Trạng thái Taskboard:** **`9 / 41`** (M0: `3/3`, M1: `6/7` — đã hoàn thành thêm: `T1.6`).
+- **Việc cần làm ở phiên kế tiếp:**
+  1. (`T1.7` — hoàn tất Gate M1) Chia cố định **5-Fold Stratified CV** (theo `essay_set` + mức điểm) và danh sách **Cross-Prompt LOPO** (8 tập), xuất tệp chuẩn cuối cùng `dataset/processed/asap_prepared.csv` để dùng chung cho M2 & M3.
+
+---
+
+## Phiên #06 — 2026-12-14
+- **Mục tiêu phiên:**
+  - Hoàn thành `T1.7` và **đóng cổng kiểm duyệt Milestone M1 (`7 / 7`)**: chia cố định **5-Fold Stratified CV** (theo `essay_set` + mức điểm) và **8 tập Cross-Prompt LOPO**, kiểm thử không rò rỉ dữ liệu và xuất tệp chuẩn cuối cùng `dataset/processed/asap_prepared.csv` để mọi mô hình M2 & M3 dùng chung.
+- **Các tệp đã tạo / cập nhật:**
+  - `training/01_eda_and_prepare_data.ipynb`: Hoàn thiện toàn bộ 27 cell (18/18 cell code thực thi thành công từ đầu đến cuối, 0 lỗi/cảnh báo) bao phủ trọn gói `T1.4` → `T1.7`.
+  - Đầu ra chính thức tại `dataset/processed/` (đã dọn các tệp trung gian tạm):
+    - `dataset/processed/asap_prepared.csv`: `12.978` dòng × `26` cột (`35.40 MB`, `0` giá trị thiếu), gồm đủ văn bản gốc `essay`, văn bản chuẩn hóa `essay_clean`, 4 nhãn chuẩn hóa `y_*`, 4 trọng số mặt nạ `w_*`, `score_bin`, `cv_fold` và `lopo_test_set`.
+    - `dataset/processed/folds.csv`: Bảng chỉ mục chia tập gọn nhẹ (`328.5 KB`).
+    - `dataset/processed/lopo_splits.json`: Đặc tả chi tiết 8 kịch bản LOPO (`LOPO_Set1`–`LOPO_Set8`) với số lượng mẫu Train (80% 7 bộ thấy), Val Early-Stopping (`cv_fold == 0`, 20% 7 bộ thấy) và Test Unseen Prompt.
+  - Sản phẩm báo cáo tại `docs/figures/eda/`: `fig07_cv_and_lopo_splits.png` (300 DPI) và `t17_cv_fold_balance.csv`.
+  - Cập nhật `docs/taskboard.md` (**M1 `7/7` ✅ Hoàn tất**, Tổng **`10 / 41`** — 24%) và `docs/session_log.md`.
+- **Kết quả kiểm thử Zero-Leakage & Cân bằng (`T1.7`):**
+  - **5-Fold Stratified CV (`seed = 42`):** Phân tầng trực tiếp theo `domain1_score` cho Sets 2–6 và 5 phân vị (`qcut`) cho Sets 1, 7, 8 → kích thước toàn cục `2.596 / 2.596 / 2.596 / 2.595 / 2.595` (lệch tối đa 1 bài), lệch từng Set `0–1` bài, chênh lệch `y_overall` TB giữa 5 fold chỉ `0.0019–0.0090` (`< 0.01`), `0` trùng lặp `essay_id` giữa các fold.
+  - **8 tập Cross-Prompt LOPO:** Xác thực 100% `Train ∩ Test = ∅`, `Val ∩ Test = ∅`, `Train ∩ Val = ∅` và `Train + Val + Test = 12.978` trên cả 8 lượt.
+- **Trạng thái Taskboard:** **`10 / 41`** (M0: `3/3` ✅, **M1: `7/7` ✅** — đã hoàn thành thêm: `T1.7`).
+- **Việc cần làm ở phiên kế tiếp:**
+  1. **Bắt đầu Milestone M2:** `T2.1` & `T2.2` — viết và unit-test `training/losses_and_metrics.py` (QWK chuẩn kèm quy đổi thang điểm nguyên từng prompt, RMSE, MAE, Pearson $r$, Spearman $\rho$ và `WeightedMaskedMultiTaskLoss`).
+  2. `T2.3` — viết và chạy Baseline 1 (`TF-IDF` + đặc trưng ngôn ngữ + Ridge & LightGBM) trên `dataset/processed/asap_prepared.csv` (5-Fold CV).
+  3. Hoặc triển khai song song các module cục bộ ở **M4** (`file_parser.py`, `db.py`, `feedback.py`).
+
+---
+
+## Phiên #07 — 2026-12-16
+- **Mục tiêu phiên:**
+  - Khởi đầu **Milestone M2** — hoàn thành `T2.1`: cài đặt đầy đủ `training/losses_and_metrics.py` theo đặc tả Mục 2.3, 3.2 & 3.6 của `docs/SYSTEM_SPECIFICATION.md`.
+- **Các tệp đã tạo / cập nhật:**
+  - `training/losses_and_metrics.py`:
+    - **Quy đổi thang điểm ASAP:** `ASAP_SCORE_RANGES`, `load_asap_score_ranges()`, `normalize_asap_score()`, `denormalize_asap_score()` (hỗ trợ cả scalar và mảng vectorized), `to_scale_10()`.
+    - **Bộ độ đo chuẩn (thuần NumPy, không phụ thuộc cứng `scipy`/`sklearn`):** `compute_qwk()` (Quadratic Weighted Kappa đầy đủ biên rubric liên tiếp `[min_rating, max_rating]`), `compute_rmse()`, `compute_mae()`, `compute_pearson()`, `compute_spearman()` (xếp hạng trung bình khi hòa), `evaluate_prompt_qwk()`, `evaluate_predictions()` (tự lọc mẫu theo mặt nạ `w_* > 0`), `format_metrics_summary()`.
+    - **Hàm mất mát Multi-Task:** `WeightedMaskedMultiTaskLoss(nn.Module)` (`weighted_masked_smooth_l1_loss` + `alpha * weighted_batch_pearson_loss`, mặc định `alpha = 0.2`, `beta = 0.1`, có bảo vệ import `torch` mềm và bảo vệ chống `0.0 * NaN` khi backprop) kèm hàm đối chiếu NumPy `compute_multitask_loss_numpy()`.
+  - Cập nhật `docs/taskboard.md` (M2: `1/5`, Tổng **`11 / 41`** — 27%) và `docs/session_log.md`.
+- **Kết quả kiểm tra nhanh:**
+  - Khớp chính xác công thức giải tích (`QWK = 7/11`, RMSE, MAE, Pearson, Spearman có hòa), bất biến & an toàn trước `NaN` tại ô có `w = 0`.
+  - Smoke test trên 12.978 dòng `dataset/processed/asap_prepared.csv`: quy đổi ngược `y_overall -> domain1_score` khớp 100%, `evaluate_predictions()` tự lọc chuẩn `n=12.978` (overall) và `n=12.977` (3 tiêu chí thành phần, bỏ qua `essay_id=4365`).
+- **Trạng thái Taskboard:** **`11 / 41`** (M0: `3/3` ✅, M1: `7/7` ✅, M2: `1/5` 🔄 — đã hoàn thành thêm: `T2.1`).
+- **Việc cần làm ở phiên kế tiếp:**
+  1. (`T2.2`) Viết bộ unit test đầy đủ cho `training/losses_and_metrics.py` (kiểm chứng chéo với `sklearn`/`scipy` và gradient `torch` nếu cài, cùng mọi ca biên QWK, quy đổi thang điểm và masked loss).
+  2. (`T2.3`) Viết và chạy Baseline 1 (`training/02_train_baselines.py` — TF-IDF + đặc trưng ngôn ngữ thủ công → Ridge & LightGBM trên 5-Fold CV).
+
+---
+
+## Phiên #08 — 2026-12-16
+- **Mục tiêu phiên:**
+  - Hoàn thành `T2.2`: Xây dựng và chạy bộ kiểm thử đơn vị độc lập (`unittest`) cho `training/losses_and_metrics.py` với dữ liệu giả, đối chiếu chéo với `scikit-learn` và `scipy`.
+- **Các tệp đã tạo / cập nhật:**
+  - `training/test_losses_and_metrics.py`: 5 lớp kiểm thử (`25` ca test) bao phủ quy đổi thang điểm, QWK, RMSE/MAE/Pearson/Spearman, `evaluate_predictions()` và `WeightedMaskedMultiTaskLoss` (NumPy + PyTorch autograd).
+  - Cài đặt `scikit-learn 1.10.0` và `scipy 1.18.1` vào `.venv` (phục vụ đối chiếu chuẩn ở `T2.2` và huấn luyện Baseline 1 ở `T2.3`).
+  - Cập nhật `docs/taskboard.md` (M2: `2/5`, Tổng **`12 / 41`** — 29%) và `docs/session_log.md`.
+- **Kết quả kiểm thử (`python -m unittest training/test_losses_and_metrics.py -v`):**
+  - **24 / 24** ca thực thi PASS (`1.251s`), 1 ca autograd PyTorch tự động bỏ qua (`@unittest.skipUnless(TORCH_AVAILABLE)`) do `.venv` CPU cục bộ chưa cài `torch` (sẽ tự chạy đầy đủ trên môi trường Colab/Kaggle GPU).
+  - Xác thực khớp `< 1e-12` với `sklearn.metrics.cohen_kappa_score(..., weights="quadratic")` trên 40 kịch bản ngẫu nhiên phủ cả 8 thang điểm rubric ASAP, khớp `< 1e-12` với `scipy.stats.pearsonr`/`spearmanr` (kể cả dữ liệu rời rạc có hòa), khứ hồi không sai số trên toàn bộ 123 mức điểm nguyên, và đạo hàm số $\partial\mathcal{L}/\partial\hat{y}_{i,t} = 0$ tuyệt đối tại ô bị che (`w = 0`, an toàn trước `NaN`).
+- **Trạng thái Taskboard:** **`12 / 41`** (M0: `3/3` ✅, M1: `7/7` ✅, M2: `2/5` 🔄 — đã hoàn thành thêm: `T2.2`).
+- **Việc cần làm ở phiên kế tiếp:**
+  1. (`T2.3`) Cài `lightgbm` vào `.venv`, viết và chạy **Baseline 1** trong `training/02_train_baselines.py` (`TF-IDF` word + char n-grams + đặc trưng ngôn ngữ thủ công → **Ridge Regression** & **LightGBM** trên 5-Fold Stratified CV từ `dataset/processed/asap_prepared.csv`).
+  2. (`T2.4` – `T2.5`) Chuẩn bị & chạy **Baseline 2** (`bert-base-uncased` Multi-Task trên Colab/Kaggle GPU) và điền bảng kết quả thực nghiệm vào Mục 4 của `docs/taskboard.md`.
+
+---
+
+## Phiên #09 — 2026-12-16
+- **Mục tiêu phiên:**
+  - Hoàn thành `T2.3`: Viết và chạy thực tế **Baseline 1** trong `training/02_train_baselines.py` (`TF-IDF` word 1–2 gram + char 3–5 gram + 16 đặc trưng ngôn ngữ thủ công + z-score tương đối theo prompt → **Ridge Regression** & **LightGBM**) trên cùng bộ chia cố định 5-Fold Stratified CV (`dataset/processed/asap_prepared.csv`).
+- **Các tệp đã tạo / cập nhật:**
+  - `training/02_train_baselines.py`: Triển khai đầy đủ pipeline Baseline 1 (zero leakage: TF-IDF, StandardScaler, OneHotEncoder, z-score theo prompt và TruncatedSVD đều `fit` nghiêm ngặt trên `train_fold`; sử dụng `sample_weight = w_*`; không xóa stopwords/không sửa chính tả; hỗ trợ tương thích cả `lightgbm 4.5.x` và `4.7+`; chừa sẵn nhánh CLI `--model bert` cho `T2.4`).
+  - Cài đặt `lightgbm 4.7.0` vào `.venv`.
+  - Kết quả thực nghiệm lưu tại `training/results/baselines/`:
+    - `baseline1_summary.csv`, `baseline1_per_prompt_qwk.csv`, `baseline1_lightgbm_feature_importance.csv`
+    - `baseline1_ridge_metrics.json`, `baseline1_ridge_oof.csv` (`12.978` dòng)
+    - `baseline1_lightgbm_metrics.json`, `baseline1_lightgbm_oof.csv` (`12.978` dòng)
+  - Cập nhật `docs/taskboard.md` (M2: `3/5`, Tổng **`13 / 41`** — 32%, điền kết quả Baseline 1 vào Mục 4.1) và `docs/session_log.md`.
+- **Kết quả thực nghiệm 5-Fold CV (OOF trên toàn bộ 12.978 bài luận):**
+  - **Baseline 1A — Ridge (45.028 đặc trưng thưa, 39.7s CPU):** Mean QWK = **`0.7511`** (`0.7508 ± 0.0054`), RMSE (0–10) = **`1.3061`**, MAE (0–10) = **`0.9781`**, Overall Pearson $r$ = `0.8302`, Mean 3-Trait $r$ = **`0.7783`** (`G=0.7665`, `V=0.7600`, `C=0.8084`).
+  - **Baseline 1B — LightGBM (192 đặc trưng đặc SVD+Ling, 27.1s CPU):** Mean QWK = **`0.7602`** (`0.7598 ± 0.0049`), RMSE (0–10) = **`1.2990`**, MAE (0–10) = **`0.9635`**, Overall Pearson $r$ = `0.8322`, Mean 3-Trait $r$ = **`0.7697`** (`G=0.7566`, `V=0.7536`, `C=0.7988`).
+  - **QWK từng bộ đề (LightGBM):** `S1=0.8343`, `S2=0.6718`, `S3=0.6924`, `S4=0.7720`, `S5=0.8061`, `S6=0.7861`, `S7=0.7967`, `S8=0.7218` → Set 2, Set 3 và Set 8 còn dư địa cải thiện rõ rệt cho Transformer ngữ cảnh (`BERT-base` & `DeBERTa-v3`).
+  - **Đặc trưng quan trọng nhất (LightGBM Overall):** `char_count_prompt_z`, `char_svd_1`, `word_svd_3`, `word_svd_10`, `root_ttr`.
+- **Trạng thái Taskboard:** **`13 / 41`** (M0: `3/3` ✅, M1: `7/7` ✅, M2: `3/5` 🔄 — đã hoàn thành thêm: `T2.3`).
+- **Việc cần làm ở phiên kế tiếp:**
+  1. (`T2.4`) Viết mã huấn luyện **Baseline 2** (`bert-base-uncased` Multi-Task, `max_length = 512`, `WeightedMaskedMultiTaskLoss`, FP16) trong `training/02_train_baselines.py` (kèm notebook/script chạy mượt trên Colab/Kaggle GPU).
+  2. (`T2.5`) Tổng hợp bảng so sánh hoàn chỉnh Baseline 1 vs Baseline 2 vào Mục 4 của `docs/taskboard.md`.
+
+---
+
+## Mẫu ghi nhật ký cho các phiên tiếp theo (Template)
+
+```markdown
+## Phiên #XX — YYYY-MM-DD
+- **Mục tiêu phiên:**
+  - ...
+- **Các tệp đã tạo / cập nhật:**
+  - ...
+- **Kết quả kiểm thử / Thực nghiệm (nếu có):**
+  - ...
+- **Vấn đề gặp phải & Cách xử lý:**
+  - ...
+- **Trạng thái Taskboard:** `X / 41` (đã hoàn thành thêm: `T...`)
+- **Việc cần làm ở phiên kế tiếp:**
+  - ...
+```

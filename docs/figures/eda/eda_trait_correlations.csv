@@ -1,0 +1,37 @@
+﻿Set,Nguồn,Tiêu chí,Min,Max,Mean,Pearson_r_vs_Overall
+Set 1,ASAP++,Content,1,6,3.85,0.7124
+Set 1,ASAP++,Organization,1,6,3.74,0.6802
+Set 1,ASAP++,Word Choice,1,6,3.68,0.7224
+Set 1,ASAP++,Sentence Fluency,1,6,3.76,0.6786
+Set 1,ASAP++,Conventions,1,6,3.74,0.6746
+Set 2,ASAP++,Content,1,6,3.22,0.6801
+Set 2,ASAP++,Organization,1,6,3.04,0.6829
+Set 2,ASAP++,Word Choice,1,6,3.11,0.6767
+Set 2,ASAP++,Sentence Fluency,1,6,3.33,0.6502
+Set 2,ASAP++,Conventions,1,6,3.13,0.6461
+Set 3,ASAP++,Content,0,3,1.43,0.6348
+Set 3,ASAP++,Prompt Adherence,0,3,1.48,0.6236
+Set 3,ASAP++,Language,0,3,1.47,0.5971
+Set 3,ASAP++,Narrativity,0,3,1.44,0.6323
+Set 4,ASAP++,Content,0,3,1.11,0.7557
+Set 4,ASAP++,Prompt Adherence,0,3,1.1,0.7528
+Set 4,ASAP++,Language,0,3,1.06,0.6454
+Set 4,ASAP++,Narrativity,0,3,1.21,0.7311
+Set 5,ASAP++,Content,0,4,1.88,0.7035
+Set 5,ASAP++,Prompt Adherence,0,4,2.03,0.6849
+Set 5,ASAP++,Language,0,4,2.24,0.6267
+Set 5,ASAP++,Narrativity,0,4,2.03,0.6571
+Set 6,ASAP++,Content,0,4,1.85,0.8098
+Set 6,ASAP++,Prompt Adherence,0,4,1.75,0.7928
+Set 6,ASAP++,Language,0,4,2.05,0.6523
+Set 6,ASAP++,Narrativity,0,4,1.95,0.6983
+Set 7,ASAP gốc,Ideas,0,6,3.68,0.8844
+Set 7,ASAP gốc,Organization,0,6,4.05,0.9306
+Set 7,ASAP gốc,Style,0,6,3.99,0.8826
+Set 7,ASAP gốc,Conventions,0,6,4.34,0.8182
+Set 8,ASAP gốc,Ideas & Content,2,12,7.62,0.901
+Set 8,ASAP gốc,Organization,2,12,7.52,0.9082
+Set 8,ASAP gốc,Voice,2,12,7.97,0.8311
+Set 8,ASAP gốc,Word Choice,2,12,7.78,0.8452
+Set 8,ASAP gốc,Sentence Fluency,2,12,7.51,0.9209
+Set 8,ASAP gốc,Conventions,2,12,7.15,0.934
