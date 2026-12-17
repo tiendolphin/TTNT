@@ -19,16 +19,16 @@
 | **M1** | Dữ liệu ASAP + ASAP++ & EDA | `7 / 7` | ✅ Hoàn tất | — *(đã xong)* | Bộ dữ liệu chuẩn hóa 4 mục tiêu + chia 5-fold & LOPO |
 | **M2** | Huấn luyện 2 Mô hình Baseline | `5 / 5` | ✅ Hoàn tất | — *(đã xong)* | Có bảng QWK/RMSE của TF-IDF/LightGBM & BERT-base |
 | **M3** | Huấn luyện `DeBERTa-v3` & Xuất ONNX | `1 / 6` | 🔄 Đang làm | `@Dev` (1) · `@Data` (4) | Mean QWK ≥ 0.78, bản ONNX INT8 chạy CPU < 3.5s/bài |
-| **M4** | Lập trình các Module Lõi Cục bộ | `0 / 7` | ⬜ Chưa bắt đầu | `@Dev` (7) | `file_parser`, `scorer`, `feedback`, `db` chạy pass unit test |
+| **M4** | Lập trình các Module Lõi Cục bộ | `7 / 7` | ✅ Hoàn tất | — *(đã xong)* | `file_parser`, `scorer`, `feedback`, `db` chạy pass unit test |
 | **M5** | Giao diện Desktop `ttkbootstrap` (`main.py`) | `0 / 7` | ⬜ Chưa bắt đầu | `@Dev` (7) | Chạy `python main.py` mượt đủ 4 Tab + Xuất CSV |
 | **M6** | Kiểm thử thực tế, QA Demo & Báo cáo TTNT | `0 / 6` | ⬜ Chưa bắt đầu | `@Data` (4) · `@Both` (2) | Pass 100% kịch bản demo & hoàn tất báo cáo/slide |
-| **TỔNG** | **Toàn dự án** | **`16 / 41`** | **🔄 Đang triển khai (39%)** | **`25` task còn lại** | — |
+| **TỔNG** | **Toàn dự án** | **`23 / 41`** | **🔄 Đang triển khai (56%)** | **`18` task còn lại** | — |
 
 ### 1.2. Phân vai & Quyền sở hữu tệp (Tránh xung đột Git 100%)
 
 | Nhãn | Vai trò | Nhánh GitHub riêng | Thư mục / Tệp được phép sửa | Đã xong | Còn lại |
 | :---: | :--- | :---: | :--- | :---: | :---: |
-| **`[@Dev]`** | **Thành viên 1 — Chủ nhánh `main` & Lập trình:** viết code mô hình `DeBERTa-v3`, script xuất ONNX, toàn bộ module lõi Python, giao diện Desktop `main.py`, review/merge PR vào `main` và sửa lỗi kỹ thuật. | `dev` *(và quyền merge `main`)* | `*.py`, `training/*.py`, `training/*.ipynb`, `requirements.txt`, `training/requirements-train.txt`, `prompts_asap.json`, `docs/taskboard.md` | `16` | **`15`** |
+| **`[@Dev]`** | **Thành viên 1 — Chủ nhánh `main` & Lập trình:** viết code mô hình `DeBERTa-v3`, script xuất ONNX, toàn bộ module lõi Python, giao diện Desktop `main.py`, review/merge PR vào `main` và sửa lỗi kỹ thuật. | `dev` *(và quyền merge `main`)* | `*.py`, `training/*.py`, `training/*.ipynb`, `requirements.txt`, `training/requirements-train.txt`, `prompts_asap.json`, `docs/taskboard.md` | `23` | **`8`** |
 | **`[@Data]`** | **Thành viên 2 — Nạp dữ liệu, Vận hành train & QA:** quản lý/nạp `dataset/` lên Google Drive/Colab/Kaggle, chạy huấn luyện `DeBERTa-v3` & LOPO, sao lưu & tải trọng số `models/`, tạo bộ mẫu `demo_samples/`, phân tích lỗi, chấm định tính Gemini, test QA & viết `README.md`. | `data` *(tạo PR vào `main`)* | `demo_samples/**`, `training/results/**` *(CSV/JSON từ Colab/Kaggle)*, `docs/reports/**` *(bảng phân tích lỗi / QA / đánh giá Gemini)*, `README.md` | `0` | **`8`** |
 | **`[@Both]`** | **Cả 2 thành viên:** phối hợp viết báo cáo đồ án, làm slide thuyết trình và diễn tập demo. | `dev` + `data` → `main` | Ghép nội dung báo cáo & slide qua Google Docs / Drive | `0` | **`2`** |
 
@@ -141,14 +141,14 @@ git push -u origin dev
 
 ---
 
-### M4: Xây dựng Các Module Lõi Chạy Cục bộ trên Máy *(0 / 7 · Nhánh `dev`)*
-- [ ] `T4.1` `[P0]` `[@Dev]` Viết `file_parser.py`: hỗ trợ trích xuất văn bản sạch từ `.txt`, `.docx` (`python-docx`) và `.pdf` (`PyMuPDF`), kèm tính thống kê (`word_count`, `sentence_count`, `avg_sentence_length`, `TTR`).
-- [ ] `T4.2` `[P0]` `[@Dev]` Bổ sung kiểm tra ngoại lệ trong `file_parser.py`: giới hạn ≤ 5MB, từ chối file rỗng / sai định dạng, phát hiện PDF dạng ảnh quét (< 20 ký tự trích xuất) với thông báo lỗi rõ ràng. *(Test bằng bộ tệp `T6.1` do `[@Data]` chuẩn bị.)*
-- [ ] `T4.3` `[P0]` `[@Dev]` Viết `scorer.py` (`EssayScorer`): tự động chọn thiết bị (CUDA nếu có, ưu tiên ONNX-CPU), hỗ trợ **Sliding Window + Mean Pooling** cho bài > 768 tokens, trả về `ScoreResult` (4 điểm thang 0–10 + quy đổi điểm gốc ASAP).
-- [ ] `T4.4` `[P0]` `[@Dev]` Viết `feedback.py` (`FeedbackEngine`): tích hợp `google-genai` (`gemini-2.5-flash`) với *Score-grounded Prompting* + JSON Schema cố định, đọc `GEMINI_API_KEY` từ `.env`, cấu hình timeout 15 giây.
-- [ ] `T4.5` `[P0]` `[@Dev]` Cài đặt cơ chế **Local Fallback** trong `feedback.py`: tự động sinh nhận xét theo khung mức điểm + thống kê ngôn ngữ khi máy offline, tắt LLM, chưa nhập API key hoặc gặp lỗi 429/timeout.
-- [ ] `T4.6` `[P0]` `[@Dev]` Viết `db.py`: cài đặt `create_database()`, `save_result()`, `load_all_results()`, `update_feedback()`, `delete_result()` và `export_clean_csv()` (14 cột sạch chuẩn `utf-8-sig` + `QUOTE_ALL`, bắt ngoại lệ `PermissionError` khi Excel đang mở file).
-- [ ] `T4.7` `[P1]` `[@Dev]` Viết script test nhanh CLI (`test_pipeline.py`) chạy kiểm chứng chuỗi `file_parser → scorer → feedback → db` ở cả 2 chế độ **Online (Gemini)** và **Offline (Fallback)**.
+### M4: Xây dựng Các Module Lõi Chạy Cục bộ trên Máy *(7 / 7 ✅ · Nhánh `dev`)*
+- [x] `T4.1` `[P0]` `[@Dev]` Viết `file_parser.py`: hỗ trợ trích xuất văn bản sạch từ `.txt`, `.docx` (`python-docx`) và `.pdf` (`PyMuPDF`), kèm tính thống kê (`word_count`, `sentence_count`, `avg_sentence_length`, `type_token_ratio`).
+- [x] `T4.2` `[P0]` `[@Dev]` Bổ sung kiểm tra ngoại lệ trong `file_parser.py`: giới hạn ≤ 5MB, từ chối file rỗng / sai định dạng / nhị phân / hỏng / PDF mật khẩu, phát hiện PDF dạng ảnh quét (< 20 ký tự trích xuất) với thông báo lỗi rõ ràng. *(Đã pass unit test trên tệp tạm; sẽ kiểm thử lại bằng bộ `demo_samples/` của `T6.1` tại `T6.2`.)*
+- [x] `T4.3` `[P0]` `[@Dev]` Viết `scorer.py` (`EssayScorer`): tự động chọn thiết bị (`CUDA` → `ONNX-CPU` không cần cài PyTorch → `PyTorch-CPU`), hỗ trợ **Sliding Window + Mean Pooling** cho bài > `max_length`, trả về `ScoreResult` (4 điểm thang 0–10 + quy đổi điểm gốc ASAP). *(Đã pass unit test bằng model DeBERTa-v3 ONNX mini tạm; chép `models/deberta_aes_onnx/` thật sau `T3.5` là chạy ngay.)*
+- [x] `T4.4` `[P0]` `[@Dev]` Viết `feedback.py` (`FeedbackEngine`): tích hợp `google-genai` (`gemini-2.5-flash`) với *Score-grounded Prompting* + JSON Schema cố định, đọc `GEMINI_API_KEY` từ `.env`, cấu hình timeout cứng 15 giây (`attempts=1`). *(Đã pass unit test mock API/lỗi; sẽ chạy live khi có `GEMINI_API_KEY` thật trong `.env`.)*
+- [x] `T4.5` `[P0]` `[@Dev]` Cài đặt cơ chế **Local Fallback** trong `feedback.py`: tự động sinh nhận xét theo 4 khung mức điểm (`0–4.0`, `4.1–6.5`, `6.6–8.0`, `8.1–10.0`) + thống kê ngôn ngữ khi máy offline, tắt LLM, chưa nhập API key hoặc gặp lỗi 429/timeout/JSON hỏng.
+- [x] `T4.6` `[P0]` `[@Dev]` Viết `db.py`: cài đặt `create_database()`, `save_result()`, `load_all_results()`, `update_feedback()`, `delete_result()` và `export_clean_csv()` (14 cột sạch chuẩn `utf-8-sig` + `QUOTE_ALL`, an toàn đa luồng `RLock`, ghi nguyên tử, bắt ngoại lệ `PermissionError` khi Excel đang mở file).
+- [x] `T4.7` `[P1]` `[@Dev]` Viết script test nhanh CLI (`test_pipeline.py`) và bộ kiểm thử `test_m4_modules.py` kiểm chứng chuỗi `file_parser → scorer → feedback → db` ở cả 2 chế độ **Offline (Fallback)** và **Online (Gemini / mock khi chưa có key)**.
 
 ---
 
@@ -217,4 +217,5 @@ git push -u origin dev
 | 2026-12-17 | `[@Dev]` | `T2.4`, `T2.5` (**Đóng cổng M2**) | Cài `torch 2.11.0+cu128` + `transformers 5.27.1`, xác nhận **25/25 unit test** pass (kể cả autograd PyTorch). Huấn luyện đủ **5-Fold CV** **Baseline 2 (`bert-base-uncased`)** trên RTX 3050: **Mean QWK = `0.7772`** (`0.7770±0.0051`), **RMSE10 = `1.2618`**, **3-Trait TB `r=0.8053`**. Xuất `fig08_m2_baselines_comparison.png`. **Hoàn tất Milestone M2 (`5/5`)**. | Chuyển sang **M3** & **M4**. |
 | 2026-12-17 | `[@Both]` | Phân công lại Taskboard & Nhánh Git | Bổ sung thành viên 2 **`[@Data]`** phụ trách nạp dữ liệu, vận hành train Colab/Kaggle, `demo_samples/`, QA & đánh giá; **`[@Dev]`** làm chủ nhánh `main` và tập trung 100% viết code (`16` task code, `8` task dữ liệu/QA, `2` task phối hợp). Thiết lập nhánh song song `dev` và `data` chống xung đột. | Đợt 1: `[@Dev]` viết `T3.1` trên `dev`; `[@Data]` tạo `demo_samples/` (`T6.1`) trên `data` & upload `asap_prepared.csv` lên Drive. |
 | 2026-12-17 | `[@Dev]` | `T3.1` ✅ & code `T3.5` *(nhánh `dev`)* | Hoàn thiện `training/03_train_deberta_v3.py` (CV + LOPO + Error Analysis Top-20 + Sliding Window + `fp16/bf16` + resume nguyên tử + bundle `safetensors`), `training/export_onnx.py` (ONNX FP32 → INT8 + `head_weights.npz` + kiểm chứng QWK + `--benchmark-only`), notebook 1-click `training/colab_train_deberta_v3.ipynb` cho `[@Data]` và `training/test_m3_pipeline.py` (pass 100%, `ΔQWK=0.00000`, `max diff FP32=0.000000`, pass `fp16`/`bf16`). | Merge PR `dev → main` để `[@Data]` chạy `T3.2`–`T3.4` trên Colab/Kaggle GPU; `[@Dev]` chuyển sang code song song **M4** (`T4.1`–`T4.7`) trên nhánh `dev`. |
+| 2026-12-17 | `[@Dev]` | `T4.1` – `T4.7` (**Đóng cổng M4** · *nhánh `dev`*) | Hoàn thiện toàn bộ 4 module lõi cục bộ (`file_parser.py`, `scorer.py`, `feedback.py`, `db.py`), CLI `test_pipeline.py` và bộ `test_m4_modules.py` (**18/18 PASS**, `67.3s`); `test_pipeline.py --tiny-model --mode both` pass (`exit 0`). Xác nhận `ONNX-CPU` chạy độc lập không cần cài `torch`, Sliding Window khớp M3 `< 1e-4`, `PermissionError` & đa luồng CSV an toàn. | `[@Dev]` kiểm tra diff & commit/push nhánh `dev`; chuyển sang **M5** (`main.py` 4 Tab) song song trong khi chờ `[@Data]` xong `T3.2`–`T3.4` và `T6.1`. |
 | _YYYY-MM-DD_ | — | — | — | — |

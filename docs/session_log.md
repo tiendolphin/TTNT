@@ -246,6 +246,34 @@
 
 ---
 
+## Phiên #12 — 2026-12-17
+- **Mục tiêu phiên:**
+  - Trên nhánh `dev` với tư cách `[@Dev]`, triển khai hoàn chỉnh toàn bộ **Milestone M4 (`T4.1`–`T4.7`)** — các module lõi chạy cục bộ không phụ thuộc GUI, chưa cần chờ trọng số thật từ `T3.2` hay `demo_samples/` từ `T6.1`. (Chưa commit/push theo yêu cầu để người dùng tự kiểm tra.)
+- **Các tệp đã tạo / cập nhật (trên nhánh `dev`):**
+  - `file_parser.py` (`T4.1`–`T4.2` ✅): Trích xuất `.txt` (tự nhận BOM UTF-32/UTF-16, UTF-8-SIG/UTF-8/cp1252/latin-1, chặn nhị phân NUL), `.docx` (đoạn văn + bảng + khử trùng ô gộp qua `iter_inner_content()`), `.pdf` (dùng `pymupdf` 2.x với fallback `fitz` tránh `FutureWarning`, chặn PDF mật khẩu và PDF ảnh quét `< 20` ký tự). Giữ nguyên chính tả/stopwords/dấu câu/chữ hoa gốc. Bổ sung `compute_text_stats()` và `check_essay_warnings()` (`< 30` từ, cảnh báo không phải tiếng Anh với ngưỡng `MIN_ENGLISH_ALPHA_RATIO = 0.90`).
+  - `scorer.py` (`T4.3` ✅): `EssayScorer` & `ScoreResult` (kèm `format_asap_score()`, `unload()`, `get_model_info()`). Tự động chọn thiết bị `CUDA` → `ONNX-CPU` → `PyTorch-CPU`, hỗ trợ fallback thư mục `models/deberta_aes/` khi dùng đường dẫn mặc định `models/deberta_aes_onnx/`. Định nghĩa bảng `ASAP_SCORE_RANGES` / đọc `prompts_asap.json` trực tiếp để nhánh `ONNX-CPU` không import `torch` (xác thực chạy được ngay cả khi `sys.modules['torch'] = None`). Cài đặt **Sliding Window + Mean Pooling** (theo lô `chunk_batch_size`, NumPy regression head từ `head_weights.npz`, khớp `predict_single_sliding_window` của M3 `< 1e-4`).
+  - `feedback.py` (`T4.4`–`T4.5` ✅): `FeedbackEngine`, `FeedbackResult` (kèm `to_detail_json()` / `from_detail_json()`), `SuggestionItem`. Tích hợp `google-genai` (`gemini-2.5-flash`, `temperature=0.2`, `response_mime_type="application/json"`, `types.Schema` cố định, *Score-grounded Prompting* chống prompt-injection, timeout cứng `15000 ms`, `HttpRetryOptions(attempts=1)`). Đọc `GEMINI_API_KEY` từ `.env` qua `python-dotenv`, từ chối khóa mẫu, hỗ trợ `reload_config()` và `test_connection()`. **Local Fallback** theo 4 khung điểm (`0–4.0`, `4.1–6.5`, `6.6–8.0`, `8.1–10.0`) + thống kê ngôn ngữ khi tắt LLM/thiếu key/timeout/429/401/403/mất mạng/JSON lỗi.
+  - `db.py` (`T4.6` ✅): `create_database()`, `save_result()`, `load_all_results()`, `update_feedback()`, `delete_result()`, `export_clean_csv()`, `build_record()`, `generate_ma_bai()`. Chuẩn `utf-8-sig`, `newline=""`, `quoting=csv.QUOTE_ALL`, `csv.field_size_limit` = 10 MB, an toàn đa luồng `threading.RLock()`, ghi nguyên tử qua `.tmp` + `os.replace()` (tự dọn `.tmp`), bắt `PermissionError` với thông báo tiếng Việt thân thiện khi Excel đang mở file.
+  - `test_pipeline.py` (`T4.7` ✅): Script CLI kiểm thử nhanh `file_parser → scorer → feedback → db` ở chế độ `offline`/`online`/`both`, hỗ trợ `--tiny-model` (tự dựng DeBERTa-v3 ONNX mini tạm trong `tempfile` khi chưa có trọng số thật) và `--mock-online`.
+  - `test_m4_modules.py`: Bộ 18 ca unit/integration test bao phủ toàn bộ `T4.1`–`T4.7`.
+  - `requirements.txt`: Bổ sung `protobuf>=4.25.0`, `safetensors>=0.4.0`, `tiktoken>=0.7.0` cho nhóm suy luận DeBERTa-v3.
+  - Môi trường `.venv`: cài đặt `python-docx 1.2.0`, `PyMuPDF 2.2`, `google-genai 3.11.1`, `python-dotenv 1.2.4`.
+  - Cập nhật `docs/taskboard.md` (**M4 `7/7` ✅**, Tổng **`23 / 41`** — 56%) và `docs/session_log.md`.
+- **Kết quả kiểm thử:**
+  - `.venv\Scripts\python.exe -m unittest test_m4_modules.py -v`: **18 / 18 PASS** (`67.282s`, `OK`).
+  - `.venv\Scripts\python.exe test_pipeline.py --tiny-model --mode both`: **PASS** (`exit 0`, `28s` — Offline Fallback OK, Online tự động fallback khi chưa có `GEMINI_API_KEY`, xuất CSV 14 cột `UTF-8-SIG + QUOTE_ALL` OK).
+  - *Hạng mục chưa kiểm thử live (đã ghi chú rõ):* chưa có trọng số thật `models/deberta_aes_onnx/` (`T3.2`/`T3.5`), chưa có tệp `.env` chứa `GEMINI_API_KEY` thật, và chưa có `demo_samples/` của `[@Data]` (`T6.1` → sẽ test nghiệm thu ở `T6.2`).
+- **Vấn đề gặp phải & Cách xử lý:**
+  1. `PyMuPDF 2.2` cảnh báo `FutureWarning` khi `import fitz` → đổi sang `import pymupdf` kèm fallback `fitz`.
+  2. `vi_text` tiếng Việt có tỷ lệ chữ cái Latin ASCII đạt `70.1%` (chủ yếu do phụ âm ASCII) khiến ngưỡng ban đầu `0.70` bỏ lọt → nâng `MIN_ENGLISH_ALPHA_RATIO` lên `0.90` và bổ sung test từ mượn tiếng Anh (`résumé`, `café`, `naïve`) không bị báo nhầm.
+  3. `transformers 5.27.1` tự nạp `torch` khi `import AutoTokenizer` nếu máy có sẵn `torch` (kể cả khi `USE_TORCH=0`), nhưng chạy trơn tru khi `torch` không được cài → giữ `scorer.py` không import `torch` ở top-level và kiểm chứng bằng `sys.modules['torch'] = None` trong subprocess.
+- **Trạng thái Taskboard:** **`23 / 41`** (M0: `3/3` ✅, M1: `7/7` ✅, M2: `5/5` ✅, M3: `1/6` 🔄, **M4: `7/7` ✅** — đã hoàn thành thêm: `T4.1`–`T4.7`).
+- **Việc cần làm ở phiên kế tiếp:**
+  1. Người dùng (`[@Dev]`) kiểm tra `git status` / `git diff`, sau đó tự commit & push nhánh `dev` (mở PR vào `main` nếu muốn).
+  2. Triển khai **Milestone M5 (`T5.1`–`T5.7`)**: giao diện Desktop `ttkbootstrap` (`main.py` 4 Tab + `Toplevel` chi tiết + biểu đồ `matplotlib`).
+
+---
+
 ## Mẫu ghi nhật ký cho các phiên tiếp theo (Template)
 
 ```markdown

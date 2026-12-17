@@ -9,6 +9,9 @@ PyMuPDF>=1.24.0
 # Suy luận AI cục bộ (DeBERTa-v3 PyTorch / ONNX Runtime)
 transformers>=4.44.0
 sentencepiece>=0.2.0
+protobuf>=4.25.0
+safetensors>=0.4.0
+tiktoken>=0.7.0
 torch>=2.3.0
 onnxruntime>=1.18.0
 
