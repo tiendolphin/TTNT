@@ -28,9 +28,9 @@
 
 | Nhãn | Vai trò | Nhánh GitHub riêng | Thư mục / Tệp được phép sửa | Đã xong | Còn lại |
 | :---: | :--- | :---: | :--- | :---: | :---: |
-| **`[@Dev]`** | **Thành viên 1 — Chủ nhánh `main` & Lập trình:** viết code mô hình `DeBERTa-v3`, script xuất ONNX, toàn bộ module lõi Python, giao diện Desktop `main.py`, review/merge PR vào `main` và sửa lỗi kỹ thuật. | `dev/work` *(và quyền merge `main`)* | `*.py`, `training/*.py`, `training/*.ipynb`, `requirements.txt`, `training/requirements-train.txt`, `prompts_asap.json`, `docs/taskboard.md` | `15` | **`16`** |
-| **`[@Data]`** | **Thành viên 2 — Nạp dữ liệu, Vận hành train & QA:** quản lý/nạp `dataset/` lên Google Drive/Colab/Kaggle, chạy huấn luyện `DeBERTa-v3` & LOPO, sao lưu & tải trọng số `models/`, tạo bộ mẫu `demo_samples/`, phân tích lỗi, chấm định tính Gemini, test QA & viết `README.md`. | `data/work` *(tạo PR vào `main`)* | `demo_samples/**`, `training/results/**` *(CSV/JSON từ Colab/Kaggle)*, `docs/reports/**` *(bảng phân tích lỗi / QA / đánh giá Gemini)*, `README.md` | `0` | **`8`** |
-| **`[@Both]`** | **Cả 2 thành viên:** phối hợp viết báo cáo đồ án, làm slide thuyết trình và diễn tập demo. | `dev/work` + `data/work` → `main` | Ghép nội dung báo cáo & slide qua Google Docs / Drive | `0` | **`2`** |
+| **`[@Dev]`** | **Thành viên 1 — Chủ nhánh `main` & Lập trình:** viết code mô hình `DeBERTa-v3`, script xuất ONNX, toàn bộ module lõi Python, giao diện Desktop `main.py`, review/merge PR vào `main` và sửa lỗi kỹ thuật. | `dev` *(và quyền merge `main`)* | `*.py`, `training/*.py`, `training/*.ipynb`, `requirements.txt`, `training/requirements-train.txt`, `prompts_asap.json`, `docs/taskboard.md` | `15` | **`16`** |
+| **`[@Data]`** | **Thành viên 2 — Nạp dữ liệu, Vận hành train & QA:** quản lý/nạp `dataset/` lên Google Drive/Colab/Kaggle, chạy huấn luyện `DeBERTa-v3` & LOPO, sao lưu & tải trọng số `models/`, tạo bộ mẫu `demo_samples/`, phân tích lỗi, chấm định tính Gemini, test QA & viết `README.md`. | `data` *(tạo PR vào `main`)* | `demo_samples/**`, `training/results/**` *(CSV/JSON từ Colab/Kaggle)*, `docs/reports/**` *(bảng phân tích lỗi / QA / đánh giá Gemini)*, `README.md` | `0` | **`8`** |
+| **`[@Both]`** | **Cả 2 thành viên:** phối hợp viết báo cáo đồ án, làm slide thuyết trình và diễn tập demo. | `dev` + `data` → `main` | Ghép nội dung báo cáo & slide qua Google Docs / Drive | `0` | **`2`** |
 
 > [!IMPORTANT]
 > **Quy tắc chống xung đột (Zero-Conflict Rule):**
@@ -39,7 +39,7 @@
 
 ### 1.3. Lịch chạy Song song Độc lập (26 task còn lại — Không ai phải chờ ai)
 
-| Đợt | Luồng `[@Dev]` trên nhánh `dev/work` | Luồng `[@Data]` trên nhánh `data/work` *(chạy song song)* | Điểm đồng bộ (Merge vào `main`) |
+| Đợt | Luồng `[@Dev]` trên nhánh `dev` | Luồng `[@Data]` trên nhánh `data` *(chạy song song)* | Điểm đồng bộ (Merge vào `main`) |
 | :---: | :--- | :--- | :--- |
 | **Đợt 1**<br>*(Làm ngay)* | 1. **`T3.1`** — Viết `training/03_train_deberta_v3.py` *(ưu tiên đầu tiên)*<br>2. **`T4.1` → `T4.3`** — Code `file_parser.py` & `scorer.py` *(dùng mock/BERT để test sớm)* | 1. **`T6.1`** — Tạo bộ 10–15 file mẫu `demo_samples/` (`.txt`, `.docx`, `.pdf`, 1 PDF scan, 1 file rỗng)<br>2. Nạp `asap_prepared.csv` *(nhận qua Drive)* lên Google Drive / Colab / Kaggle chuẩn bị GPU | `[@Dev]` merge PR `T3.1` & PR `T6.1` vào `main` → `[@Data]` pull `main` để lấy script train, `[@Dev]` lấy `demo_samples/` để test `T4.2`. |
 | **Đợt 2**<br>*(Tăng tốc)* | 1. **`T4.4` → `T4.7`** — Code `feedback.py` (Gemini + Fallback), `db.py` (CSV) & `test_pipeline.py`<br>2. **`T3.5`** — Viết `training/export_onnx.py` | 1. **`T3.2`** — Chạy train `DeBERTa-v3-base` **5-Fold CV** trên Colab/Kaggle GPU, sao lưu checkpoint Drive<br>2. **`T3.3`** — Chạy đánh giá **Cross-Prompt LOPO** (8 tập) *(có thể chạy nối tiếp sau `T3.2`)* | `[@Dev]` merge `M4` + `T3.5` vào `main`. `[@Data]` push `metrics.json` & `oof.csv` vào `training/results/` qua PR (và gửi link Drive checkpoint tốt nhất cho `[@Dev]`). |
@@ -51,46 +51,46 @@
 ```text
 main       ●───────────●──────────────●──────────────● (v1.0)  <-- Chỉ [@Dev] được merge (được khóa bảo vệ)
             \         / \            / \            /
-dev/work     ●───●───●   ●───●───●──●   ●───●──────●           <-- [@Dev] code M3/M4/M5 & push tại đây
+dev        ●───●───●   ●───●───●──●   ●───●──────●           <-- [@Dev] code M3/M4/M5 & push tại đây
               \         /            \            /
-data/work      ●───●───● (PR)         ●───●──────● (PR)        <-- [@Data] nạp demo/results/QA & mở PR vào main
+data           ●───●───● (PR)         ●───●──────● (PR)        <-- [@Data] nạp demo/results/QA & mở PR vào main
 ```
 
-**1) Lệnh chuẩn hằng ngày cho `[@Data]` (nhánh `data/work` — KHÔNG bao giờ push thẳng `main`):**
+**1) Lệnh chuẩn hằng ngày cho `[@Data]` (nhánh `data` — KHÔNG bao giờ push thẳng `main`):**
 ```powershell
 # Lần đầu lấy nhánh riêng sau khi clone repo:
 git fetch origin
-git checkout -b data/work origin/data/work
+git checkout -b data origin/data
 
 # Mỗi ngày trước khi bắt đầu làm (đồng bộ code mới nhất từ main về nhánh mình):
-git checkout data/work
+git checkout data
 git fetch origin
 git merge origin/main
 
 # Sau khi thêm file trong demo_samples/, training/results/, docs/reports/ hoặc README.md:
 git add demo_samples training/results docs/reports README.md
 git commit -m "data(T6.1): add demo essay samples for testing"
-git push -u origin data/work
-# -> Vào GitHub nhấn "Compare & pull request" (base: main <- compare: data/work) để [@Dev] duyệt merge.
+git push -u origin data
+# -> Vào GitHub nhấn "Compare & pull request" (base: main <- compare: data) để [@Dev] duyệt merge.
 ```
 
-**2) Lệnh chuẩn hằng ngày cho `[@Dev]` (nhánh `dev/work` & chủ nhánh `main`):**
+**2) Lệnh chuẩn hằng ngày cho `[@Dev]` (nhánh `dev` & chủ nhánh `main`):**
 ```powershell
 # Chuyển sang nhánh code và push (không đẩy thẳng code chưa xong lên main):
-git checkout dev/work
+git checkout dev
 git add .
 git commit -m "feat(T3.1): implement DeBERTa-v3 multi-task training script"
-git push -u origin dev/work
-# -> Khi xong 1 đợt/task, vào GitHub duyệt & merge PR từ dev/work và data/work vào main.
+git push -u origin dev
+# -> Khi xong 1 đợt/task, vào GitHub duyệt & merge PR từ dev và data vào main.
 ```
 
 **3) Khóa bảo vệ nhánh `main` trên GitHub (chỉ `[@Dev]` là chủ repo làm 1 lần):**
 1. Mở repo trên GitHub → chọn tab **Settings** → menu trái chọn **Branches** *(hoặc **Rules → Rulesets**)* → nhấn **Add classic branch protection rule**.
 2. Ô **Branch name pattern** nhập: `main`.
-3. Tích chọn:
-   - **Require a pull request before merging** *(bắt buộc mọi thay đổi từ `data/work` phải đi qua Pull Request, không thể push thẳng đè `main`)*.
-   - **Block force pushes** *(chặn `git push --force` xóa lịch sử)*.
-   - **Để trống** ô *"Do not allow bypassing the above settings"* (nếu là Admin/chủ repo, chỉ mình `[@Dev]` mới có thể merge ngay không cần chờ người thứ 2 approve).
+3. Thiết lập tích chọn:
+   - **Tích chọn** `Require a pull request before merging` *(giữ mục con `Require approvals` = `1` để `[@Data]` không thể tự merge, bắt buộc chờ `[@Dev]` duyệt)*.
+   - **Để trống** `Lock branch` và `Do not allow bypassing the above settings` *(để chỉ mình `[@Dev]` là Admin/chủ repo vẫn được quyền tự merge PR / push)*.
+   - **Để trống** `Allow force pushes` và `Allow deletions` *(mặc định chặn `git push --force` và chặn xóa nhánh `main`)*.
 4. Nhấn **Create** / **Save changes** để hoàn tất.
 
 **Quy ước nhãn ưu tiên:**
@@ -131,7 +131,7 @@ git push -u origin dev/work
 
 ---
 
-### M3: Huấn luyện `DeBERTa-v3-base` Multi-Task & Xuất ONNX *(0 / 6 · `dev/work` & `data/work`)*
+### M3: Huấn luyện `DeBERTa-v3-base` Multi-Task & Xuất ONNX *(0 / 6 · `dev` & `data`)*
 - [ ] `T3.1` `[P0]` `[@Dev]` Viết `training/03_train_deberta_v3.py`: kiến trúc `microsoft/deberta-v3-base` + Attention-masked Mean Pooling + Multi-Task Regression Head (4 đầu ra Sigmoid), hỗ trợ `max_length = 768`, Mixed Precision `fp16`, Gradient Accumulation và tự động `--resume` từng fold/epoch. *(Ưu tiên làm đầu tiên để mở khóa cho `[@Data]`.)*
 - [ ] `T3.2` `[P0]` `[@Data]` Nạp `dataset/processed/asap_prepared.csv` lên Google Drive / Colab / Kaggle GPU và chạy huấn luyện `DeBERTa-v3-base` theo kịch bản **5-Fold Stratified CV** bằng script của `T3.1`; sao lưu checkpoint tốt nhất theo Validation Mean QWK vào Drive và nộp lại các tệp `metrics.json` + `oof.csv`. *(`[@Dev]` hỗ trợ nếu gặp lỗi code/OOM.)*
 - [ ] `T3.3` `[P1]` `[@Data]` Chạy đánh giá **Cross-Prompt LOPO** (8 tập giữ lại từng bộ đề chưa thấy) trên Colab/Kaggle GPU bằng cờ LOPO của `T3.1`, thu thập file kết quả JSON/CSV và điền số liệu vào Mục 4.1.
@@ -141,7 +141,7 @@ git push -u origin dev/work
 
 ---
 
-### M4: Xây dựng Các Module Lõi Chạy Cục bộ trên Máy *(0 / 7 · Nhánh `dev/work`)*
+### M4: Xây dựng Các Module Lõi Chạy Cục bộ trên Máy *(0 / 7 · Nhánh `dev`)*
 - [ ] `T4.1` `[P0]` `[@Dev]` Viết `file_parser.py`: hỗ trợ trích xuất văn bản sạch từ `.txt`, `.docx` (`python-docx`) và `.pdf` (`PyMuPDF`), kèm tính thống kê (`word_count`, `sentence_count`, `avg_sentence_length`, `TTR`).
 - [ ] `T4.2` `[P0]` `[@Dev]` Bổ sung kiểm tra ngoại lệ trong `file_parser.py`: giới hạn ≤ 5MB, từ chối file rỗng / sai định dạng, phát hiện PDF dạng ảnh quét (< 20 ký tự trích xuất) với thông báo lỗi rõ ràng. *(Test bằng bộ tệp `T6.1` do `[@Data]` chuẩn bị.)*
 - [ ] `T4.3` `[P0]` `[@Dev]` Viết `scorer.py` (`EssayScorer`): tự động chọn thiết bị (CUDA nếu có, ưu tiên ONNX-CPU), hỗ trợ **Sliding Window + Mean Pooling** cho bài > 768 tokens, trả về `ScoreResult` (4 điểm thang 0–10 + quy đổi điểm gốc ASAP).
@@ -152,7 +152,7 @@ git push -u origin dev/work
 
 ---
 
-### M5: Xây dựng Ứng dụng Desktop `ttkbootstrap` (`main.py`) *(0 / 7 · Nhánh `dev/work`)*
+### M5: Xây dựng Ứng dụng Desktop `ttkbootstrap` (`main.py`) *(0 / 7 · Nhánh `dev`)*
 - [ ] `T5.1` `[P0]` `[@Dev]` Dựng khung cửa sổ chính `main.py` (`ttkbootstrap`, chủ đề `flatly`, kích thước `1150×720`, 4 Tab `ttk.Notebook`, thanh trạng thái dưới đáy) và nạp mô hình DeBERTa-v3 trên luồng nền lúc khởi động.
 - [ ] `T5.2` `[P0]` `[@Dev]` Hoàn thiện **Tab 1 — Chấm bài đơn lẻ**: chọn 8 đề ASAP / nhập đề tự do, nhập văn bản trực tiếp (có đếm từ) hoặc chọn 1 file (`.txt`/`.docx`/`.pdf`), công tắc Gemini, hiển thị 4 điểm + nhận xét + gợi ý sửa.
 - [ ] `T5.3` `[P1]` `[@Dev]` Tích hợp biểu đồ điểm 3 tiêu chí (`matplotlib` nhúng bằng `FigureCanvasTkAgg`) vào khung kết quả Tab 1 và cửa sổ chi tiết.
@@ -163,7 +163,7 @@ git push -u origin dev/work
 
 ---
 
-### M6: Dữ liệu Demo, Kiểm thử Nghiệm thu, Đánh giá & Báo cáo TTNT *(0 / 6 · `data/work` & `main`)*
+### M6: Dữ liệu Demo, Kiểm thử Nghiệm thu, Đánh giá & Báo cáo TTNT *(0 / 6 · `data` & `main`)*
 - [ ] `T6.1` `[P0]` `[@Data]` ***(Làm sớm ở Đợt 1)*** Chuẩn bị bộ dữ liệu demo & test mẫu trong `demo_samples/`: 10–15 bài luận tiếng Anh đa dạng chất lượng (yếu / TB / khá / giỏi) dưới đủ 3 định dạng `.txt`, `.docx`, `.pdf` + **1 file PDF ảnh quét** + **1 file rỗng** + **1 file sai định dạng** (kèm bảng ghi chú mức điểm/đề bài tương ứng).
 - [ ] `T6.2` `[P0]` `[@Data]` Thực hiện đầy đủ **Checklist Kiểm thử Nghiệm thu (Mục 3 bên dưới: QA-01 → QA-08)** trực tiếp trên ứng dụng hoàn chỉnh; ghi rõ lỗi/ảnh chụp màn hình nếu fail để `[@Dev]` sửa.
 - [ ] `T6.3` `[P1]` `[@Data]` Đánh giá định tính chất lượng nhận xét của Gemini trên 30–50 bài luận mẫu (chấm tay độ khớp giữa nhận xét và 4 điểm DeBERTa-v3, kiểm tra tỷ lệ trích dẫn đúng câu gốc không bịa lỗi) → xuất bảng thống kê Excel/CSV cho báo cáo.
@@ -215,5 +215,5 @@ git push -u origin dev/work
 | 2026-12-16 | `[@Dev]` | `T2.2` | Viết và chạy `training/test_losses_and_metrics.py` (`25` ca unit test, đối chiếu `< 1e-12` với `cohen_kappa_score`, `pearsonr`, `spearmanr`, đạo hàm số = `0.0` tại ô bị che `w = 0`). | Chuyển sang `T2.3`. |
 | 2026-12-16 | `[@Dev]` | `T2.3` | Viết và chạy **Baseline 1** trong `training/02_train_baselines.py` (5-Fold CV): **Ridge** đạt Mean QWK `0.7511` (`RMSE10=1.3061`, `3-Trait r=0.7783`), **LightGBM** đạt Mean QWK `0.7602` (`RMSE10=1.2990`, `3-Trait r=0.7697`). | Chuyển sang `T2.4` và `T2.5`. |
 | 2026-12-17 | `[@Dev]` | `T2.4`, `T2.5` (**Đóng cổng M2**) | Cài `torch 2.11.0+cu128` + `transformers 5.27.1`, xác nhận **25/25 unit test** pass (kể cả autograd PyTorch). Huấn luyện đủ **5-Fold CV** **Baseline 2 (`bert-base-uncased`)** trên RTX 3050: **Mean QWK = `0.7772`** (`0.7770±0.0051`), **RMSE10 = `1.2618`**, **3-Trait TB `r=0.8053`**. Xuất `fig08_m2_baselines_comparison.png`. **Hoàn tất Milestone M2 (`5/5`)**. | Chuyển sang **M3** & **M4**. |
-| 2026-12-17 | `[@Both]` | Phân công lại Taskboard & Nhánh Git | Bổ sung thành viên 2 **`[@Data]`** phụ trách nạp dữ liệu, vận hành train Colab/Kaggle, `demo_samples/`, QA & đánh giá; **`[@Dev]`** làm chủ nhánh `main` và tập trung 100% viết code (`16` task code, `8` task dữ liệu/QA, `2` task phối hợp). Thiết lập nhánh song song `dev/work` và `data/work` chống xung đột. | Đợt 1: `[@Dev]` viết `T3.1` trên `dev/work`; `[@Data]` tạo `demo_samples/` (`T6.1`) trên `data/work` & upload `asap_prepared.csv` lên Drive. |
+| 2026-12-17 | `[@Both]` | Phân công lại Taskboard & Nhánh Git | Bổ sung thành viên 2 **`[@Data]`** phụ trách nạp dữ liệu, vận hành train Colab/Kaggle, `demo_samples/`, QA & đánh giá; **`[@Dev]`** làm chủ nhánh `main` và tập trung 100% viết code (`16` task code, `8` task dữ liệu/QA, `2` task phối hợp). Thiết lập nhánh song song `dev` và `data` chống xung đột. | Đợt 1: `[@Dev]` viết `T3.1` trên `dev`; `[@Data]` tạo `demo_samples/` (`T6.1`) trên `data` & upload `asap_prepared.csv` lên Drive. |
 | _YYYY-MM-DD_ | — | — | — | — |
