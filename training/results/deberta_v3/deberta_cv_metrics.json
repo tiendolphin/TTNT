@@ -1,0 +1,429 @@
+{
+  "mode": "cv",
+  "backbone": "models/hf_pretrained/deberta-v3-base",
+  "max_length": 768,
+  "epochs": 4,
+  "effective_batch_size": 16,
+  "folds": [
+    0,
+    1,
+    2,
+    3,
+    4
+  ],
+  "best_overall_split": "deberta_cv_fold4",
+  "best_overall_qwk": 0.8011933158666243,
+  "best_overall_dir": "training\\results\\deberta_v3\\checkpoints\\best_overall",
+  "cv_mean_qwk_across_folds": 0.7959175067885276,
+  "cv_std_qwk_across_folds": 0.005568721974839231,
+  "cv_mean_rmse10_across_folds": 1.2260010227176252,
+  "oof_metrics": {
+    "mean_qwk": 0.7961593416653931,
+    "per_prompt_qwk": {
+      "1": 0.8419953992983447,
+      "2": 0.7141203101420617,
+      "3": 0.7110816543224965,
+      "4": 0.8329978725984061,
+      "5": 0.8251650164463431,
+      "6": 0.8225283532800617,
+      "7": 0.8492490080724283,
+      "8": 0.7721371191630031
+    },
+    "overall_rmse_10": 1.2261469532782219,
+    "overall_mae_10": 0.9222487537382976,
+    "overall_pearson": 0.8530884345179519,
+    "overall_spearman": 0.8508607872796773,
+    "mean_trait_pearson": 0.8211286301019111,
+    "mean_trait_spearman": 0.7982278303827893,
+    "per_target": {
+      "overall": {
+        "n_valid": 12978,
+        "rmse_01": 0.12261469532782218,
+        "mae_01": 0.09222487537382976,
+        "rmse_10": 1.2261469532782219,
+        "mae_10": 0.9222487537382976,
+        "pearson": 0.8530884345179519,
+        "spearman": 0.8508607872796773
+      },
+      "grammar": {
+        "n_valid": 12977,
+        "rmse_01": 0.15050129714704996,
+        "mae_01": 0.11744546667090092,
+        "rmse_10": 1.5050129714704994,
+        "mae_10": 1.1744546667090092,
+        "pearson": 0.8159284723488265,
+        "spearman": 0.792310584969431
+      },
+      "vocabulary": {
+        "n_valid": 12977,
+        "rmse_01": 0.15011867788203556,
+        "mae_01": 0.11722190763185188,
+        "rmse_10": 1.501186778820356,
+        "mae_10": 1.1722190763185185,
+        "pearson": 0.807971173047158,
+        "spearman": 0.780612535696356
+      },
+      "coherence": {
+        "n_valid": 12977,
+        "rmse_01": 0.14246282105706257,
+        "mae_01": 0.11159536363905452,
+        "rmse_10": 1.4246282105706258,
+        "mae_10": 1.1159536363905453,
+        "pearson": 0.8394862449097489,
+        "spearman": 0.8217603704825809
+      }
+    }
+  },
+  "per_fold_metrics": [
+    {
+      "fold": 0,
+      "split_tag": "deberta_cv_fold0",
+      "best_epoch": 4,
+      "val_best_qwk": 0.7855772203652296,
+      "train_seconds": 4152.3,
+      "mean_qwk": 0.7855229900498588,
+      "overall_rmse_10": 1.220673721654764,
+      "overall_mae_10": 0.9199841954368903,
+      "overall_pearson": 0.8541401473756662,
+      "overall_spearman": 0.8494011229381961,
+      "mean_trait_pearson": 0.8191874639072578,
+      "per_prompt_qwk": {
+        "1": 0.8236120140423873,
+        "2": 0.6583703575896132,
+        "3": 0.6950010715816546,
+        "4": 0.8410997781015781,
+        "5": 0.8292569522939163,
+        "6": 0.8266027834816336,
+        "7": 0.8617288055117946,
+        "8": 0.7485121577962932
+      },
+      "bundle_dir": "training\\results\\deberta_v3\\checkpoints\\deberta_cv_fold0",
+      "history": [
+        {
+          "epoch": 1,
+          "train_loss": 0.18811,
+          "train_reg": 0.0969,
+          "train_corr": 0.45605,
+          "val_mean_qwk": 0.6783,
+          "val_rmse10": 1.5934,
+          "val_mae10": 1.2497,
+          "val_3trait_r": 0.7904,
+          "epoch_seconds": 974.0
+        },
+        {
+          "epoch": 2,
+          "train_loss": 0.13022,
+          "train_reg": 0.06988,
+          "train_corr": 0.30169,
+          "val_mean_qwk": 0.7638,
+          "val_rmse10": 1.2805,
+          "val_mae10": 0.9723,
+          "val_3trait_r": 0.813,
+          "epoch_seconds": 1075.5
+        },
+        {
+          "epoch": 3,
+          "train_loss": 0.10927,
+          "train_reg": 0.05892,
+          "train_corr": 0.25178,
+          "val_mean_qwk": 0.7793,
+          "val_rmse10": 1.2302,
+          "val_mae10": 0.9298,
+          "val_3trait_r": 0.821,
+          "epoch_seconds": 1036.0
+        },
+        {
+          "epoch": 4,
+          "train_loss": 0.09547,
+          "train_reg": 0.05171,
+          "train_corr": 0.21878,
+          "val_mean_qwk": 0.7856,
+          "val_rmse10": 1.2207,
+          "val_mae10": 0.9203,
+          "val_3trait_r": 0.8192,
+          "epoch_seconds": 1018.9
+        }
+      ]
+    },
+    {
+      "fold": 1,
+      "split_tag": "deberta_cv_fold1",
+      "best_epoch": 3,
+      "val_best_qwk": 0.797114067106857,
+      "train_seconds": 4825.4,
+      "mean_qwk": 0.7963711071974943,
+      "overall_rmse_10": 1.2292591238624158,
+      "overall_mae_10": 0.9335338120345404,
+      "overall_pearson": 0.8535341268926487,
+      "overall_spearman": 0.8517313177702789,
+      "mean_trait_pearson": 0.8272192766201917,
+      "per_prompt_qwk": {
+        "1": 0.8386967819308415,
+        "2": 0.7086103260220532,
+        "3": 0.7363960319753443,
+        "4": 0.8378014158910411,
+        "5": 0.8243498945774991,
+        "6": 0.8292592841313545,
+        "7": 0.8365288159255019,
+        "8": 0.7593263071263182
+      },
+      "bundle_dir": "training\\results\\deberta_v3\\checkpoints\\deberta_cv_fold1",
+      "history": [
+        {
+          "epoch": 1,
+          "train_loss": 0.19114,
+          "train_reg": 0.09921,
+          "train_corr": 0.45965,
+          "val_mean_qwk": 0.7328,
+          "val_rmse10": 1.3859,
+          "val_mae10": 1.0781,
+          "val_3trait_r": 0.8006,
+          "epoch_seconds": 1088.9
+        },
+        {
+          "epoch": 2,
+          "train_loss": 0.13081,
+          "train_reg": 0.06981,
+          "train_corr": 0.30504,
+          "val_mean_qwk": 0.7729,
+          "val_rmse10": 1.2836,
+          "val_mae10": 0.9792,
+          "val_3trait_r": 0.8209,
+          "epoch_seconds": 1230.1
+        },
+        {
+          "epoch": 3,
+          "train_loss": 0.10932,
+          "train_reg": 0.05917,
+          "train_corr": 0.25076,
+          "val_mean_qwk": 0.7971,
+          "val_rmse10": 1.2292,
+          "val_mae10": 0.9331,
+          "val_3trait_r": 0.8271,
+          "epoch_seconds": 1233.3
+        },
+        {
+          "epoch": 4,
+          "train_loss": 0.09702,
+          "train_reg": 0.05226,
+          "train_corr": 0.22384,
+          "val_mean_qwk": 0.7926,
+          "val_rmse10": 1.223,
+          "val_mae10": 0.9267,
+          "val_3trait_r": 0.8264,
+          "epoch_seconds": 1219.2
+        }
+      ]
+    },
+    {
+      "fold": 2,
+      "split_tag": "deberta_cv_fold2",
+      "best_epoch": 4,
+      "val_best_qwk": 0.7997015108845611,
+      "train_seconds": 26856.7,
+      "mean_qwk": 0.8002607588428357,
+      "overall_rmse_10": 1.215560873049796,
+      "overall_mae_10": 0.9243361243359176,
+      "overall_pearson": 0.8557414184424751,
+      "overall_spearman": 0.853769481342323,
+      "mean_trait_pearson": 0.8140368352272951,
+      "per_prompt_qwk": {
+        "1": 0.8516860849425525,
+        "2": 0.7040946013151351,
+        "3": 0.7173164920772983,
+        "4": 0.8372123578212396,
+        "5": 0.815404385118521,
+        "6": 0.8152382541934406,
+        "7": 0.860054164580333,
+        "8": 0.8010797306941657
+      },
+      "bundle_dir": "training\\results\\deberta_v3\\checkpoints\\deberta_cv_fold2",
+      "history": [
+        {
+          "epoch": 1,
+          "train_loss": 0.19617,
+          "train_reg": 0.09957,
+          "train_corr": 0.48296,
+          "val_mean_qwk": 0.7289,
+          "val_rmse10": 1.3863,
+          "val_mae10": 1.067,
+          "val_3trait_r": 0.8012,
+          "epoch_seconds": 1364.0
+        },
+        {
+          "epoch": 2,
+          "train_loss": 0.13024,
+          "train_reg": 0.06971,
+          "train_corr": 0.30269,
+          "val_mean_qwk": 0.7453,
+          "val_rmse10": 1.2925,
+          "val_mae10": 1.0071,
+          "val_3trait_r": 0.8068,
+          "epoch_seconds": 21462.5
+        },
+        {
+          "epoch": 3,
+          "train_loss": 0.10924,
+          "train_reg": 0.05891,
+          "train_corr": 0.25166,
+          "val_mean_qwk": 0.7947,
+          "val_rmse10": 1.2384,
+          "val_mae10": 0.9423,
+          "val_3trait_r": 0.8173,
+          "epoch_seconds": 1918.2
+        },
+        {
+          "epoch": 4,
+          "train_loss": 0.09612,
+          "train_reg": 0.0516,
+          "train_corr": 0.2226,
+          "val_mean_qwk": 0.7997,
+          "val_rmse10": 1.2158,
+          "val_mae10": 0.9245,
+          "val_3trait_r": 0.8139,
+          "epoch_seconds": 2048.1
+        }
+      ]
+    },
+    {
+      "fold": 3,
+      "split_tag": "deberta_cv_fold3",
+      "best_epoch": 4,
+      "val_best_qwk": 0.7968872613430156,
+      "train_seconds": 6271.6,
+      "mean_qwk": 0.7962393619858249,
+      "overall_rmse_10": 1.2603212429451753,
+      "overall_mae_10": 0.9308150314105653,
+      "overall_pearson": 0.8440657505077894,
+      "overall_spearman": 0.840599600557514,
+      "mean_trait_pearson": 0.8174950501450159,
+      "per_prompt_qwk": {
+        "1": 0.8436121493445401,
+        "2": 0.7669247671863555,
+        "3": 0.6911907711572021,
+        "4": 0.8326313074873206,
+        "5": 0.8196259636865164,
+        "6": 0.8087580321626492,
+        "7": 0.8258390059822678,
+        "8": 0.7813328988797472
+      },
+      "bundle_dir": "training\\results\\deberta_v3\\checkpoints\\deberta_cv_fold3",
+      "history": [
+        {
+          "epoch": 1,
+          "train_loss": 0.1987,
+          "train_reg": 0.10151,
+          "train_corr": 0.48594,
+          "val_mean_qwk": 0.7413,
+          "val_rmse10": 1.4208,
+          "val_mae10": 1.0955,
+          "val_3trait_r": 0.8044,
+          "epoch_seconds": 2575.6
+        },
+        {
+          "epoch": 2,
+          "train_loss": 0.13301,
+          "train_reg": 0.07065,
+          "train_corr": 0.31176,
+          "val_mean_qwk": 0.7493,
+          "val_rmse10": 1.3545,
+          "val_mae10": 1.0434,
+          "val_3trait_r": 0.8201,
+          "epoch_seconds": 1276.0
+        },
+        {
+          "epoch": 3,
+          "train_loss": 0.10744,
+          "train_reg": 0.05826,
+          "train_corr": 0.2459,
+          "val_mean_qwk": 0.794,
+          "val_rmse10": 1.2673,
+          "val_mae10": 0.9389,
+          "val_3trait_r": 0.8209,
+          "epoch_seconds": 982.3
+        },
+        {
+          "epoch": 4,
+          "train_loss": 0.09417,
+          "train_reg": 0.05095,
+          "train_corr": 0.21609,
+          "val_mean_qwk": 0.7969,
+          "val_rmse10": 1.2602,
+          "val_mae10": 0.9305,
+          "val_3trait_r": 0.8175,
+          "epoch_seconds": 1371.5
+        }
+      ]
+    },
+    {
+      "fold": 4,
+      "split_tag": "deberta_cv_fold4",
+      "best_epoch": 4,
+      "val_best_qwk": 0.8006183193698995,
+      "train_seconds": 4643.5,
+      "mean_qwk": 0.8011933158666243,
+      "overall_rmse_10": 1.2041901520759755,
+      "overall_mae_10": 0.9025704228885678,
+      "overall_pearson": 0.8587617523051909,
+      "overall_spearman": 0.8591277887052738,
+      "mean_trait_pearson": 0.8308929021541438,
+      "per_prompt_qwk": {
+        "1": 0.8510170834142915,
+        "2": 0.7270986275135652,
+        "3": 0.713952937460518,
+        "4": 0.8159790750208061,
+        "5": 0.8365983764324663,
+        "6": 0.8325171400587659,
+        "7": 0.8593764669165129,
+        "8": 0.7730068201160691
+      },
+      "bundle_dir": "training\\results\\deberta_v3\\checkpoints\\deberta_cv_fold4",
+      "history": [
+        {
+          "epoch": 1,
+          "train_loss": 0.19577,
+          "train_reg": 0.10015,
+          "train_corr": 0.47813,
+          "val_mean_qwk": 0.7466,
+          "val_rmse10": 1.3966,
+          "val_mae10": 1.0783,
+          "val_3trait_r": 0.8087,
+          "epoch_seconds": 1008.3
+        },
+        {
+          "epoch": 2,
+          "train_loss": 0.13656,
+          "train_reg": 0.07154,
+          "train_corr": 0.32511,
+          "val_mean_qwk": 0.7737,
+          "val_rmse10": 1.2867,
+          "val_mae10": 0.9916,
+          "val_3trait_r": 0.8214,
+          "epoch_seconds": 1218.0
+        },
+        {
+          "epoch": 3,
+          "train_loss": 0.11134,
+          "train_reg": 0.0594,
+          "train_corr": 0.25969,
+          "val_mean_qwk": 0.7957,
+          "val_rmse10": 1.2109,
+          "val_mae10": 0.9086,
+          "val_3trait_r": 0.8297,
+          "epoch_seconds": 1363.0
+        },
+        {
+          "epoch": 4,
+          "train_loss": 0.1002,
+          "train_reg": 0.05295,
+          "train_corr": 0.23623,
+          "val_mean_qwk": 0.8006,
+          "val_rmse10": 1.2047,
+          "val_mae10": 0.9033,
+          "val_3trait_r": 0.8308,
+          "epoch_seconds": 990.6
+        }
+      ]
+    }
+  ]
+}

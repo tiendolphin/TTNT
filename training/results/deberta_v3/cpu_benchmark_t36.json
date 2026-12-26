@@ -1,0 +1,33 @@
+{
+  "benchmark": {
+    "onnx_file": "models\\deberta_aes_onnx\\model_quantized.onnx",
+    "num_threads": 0,
+    "runs_per_length": 5,
+    "per_length": {
+      "len_256": {
+        "mean_s": 0.2988,
+        "p50_s": 0.2983,
+        "p95_s": 0.3014
+      },
+      "len_384": {
+        "mean_s": 0.5454,
+        "p50_s": 0.5215,
+        "p95_s": 0.639
+      },
+      "len_512": {
+        "mean_s": 0.8283,
+        "p50_s": 0.8206,
+        "p95_s": 0.8642
+      },
+      "len_768": {
+        "mean_s": 1.7485,
+        "p50_s": 1.6788,
+        "p95_s": 1.9495
+      }
+    },
+    "overall_mean_latency_s": 0.8552,
+    "peak_rss_ram_gb": 1.035,
+    "passed_speed_target": true,
+    "passed_ram_target": true
+  }
+}

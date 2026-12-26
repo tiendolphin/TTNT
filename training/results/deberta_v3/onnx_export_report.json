@@ -1,0 +1,83 @@
+{
+  "export": {
+    "checkpoint_dir": "training\\results\\deberta_v3\\checkpoints\\best_overall",
+    "output_dir": "models\\deberta_aes_onnx",
+    "size_fp32_mb": 702.95,
+    "size_int8_mb": 328.84,
+    "max_abs_diff_fp32": 3.203749656677246e-07,
+    "max_abs_diff_int8": 0.0033834725618362427,
+    "max_abs_diff_numpy_head": 5.21540641784668e-08,
+    "copied_tokenizer_files": [
+      "tokenizer.json",
+      "tokenizer_config.json",
+      "config.json"
+    ],
+    "max_length": 768
+  },
+  "verification": {
+    "verify_fold": 4,
+    "n_samples": 2595,
+    "pytorch_mean_qwk": 0.7998262778289743,
+    "onnx_int8_mean_qwk": 0.8011299722077128,
+    "qwk_drop": -0.0013036943787384514,
+    "mean_abs_score_diff": 0.0020568189211189747,
+    "passed_qwk_gate": true,
+    "onnx_int8_metrics": {
+      "mean_qwk": 0.8011299722077128,
+      "per_prompt_qwk": {
+        "1": 0.8487332114637942,
+        "2": 0.7241177097771618,
+        "3": 0.7108245279407591,
+        "4": 0.8208351187925534,
+        "5": 0.83266496846707,
+        "6": 0.8429888084265964,
+        "7": 0.8600493063573457,
+        "8": 0.7688261264364217
+      },
+      "overall_rmse_10": 1.203885872709578,
+      "overall_mae_10": 0.90170383805561,
+      "overall_pearson": 0.8586510720940351,
+      "overall_spearman": 0.8589142736011219,
+      "mean_trait_pearson": 0.8309634530683271,
+      "mean_trait_spearman": 0.8136791592093728,
+      "per_target": {
+        "overall": {
+          "n_valid": 2595,
+          "rmse_01": 0.1203885872709578,
+          "mae_01": 0.090170383805561,
+          "rmse_10": 1.203885872709578,
+          "mae_10": 0.90170383805561,
+          "pearson": 0.8586510720940351,
+          "spearman": 0.8589142736011219
+        },
+        "grammar": {
+          "n_valid": 2594,
+          "rmse_01": 0.1459610840057211,
+          "mae_01": 0.11352496081132628,
+          "rmse_10": 1.459610840057211,
+          "mae_10": 1.1352496081132628,
+          "pearson": 0.8258744731675318,
+          "spearman": 0.807349582339473
+        },
+        "vocabulary": {
+          "n_valid": 2594,
+          "rmse_01": 0.14697811209138298,
+          "mae_01": 0.11462864479731237,
+          "rmse_10": 1.46978112091383,
+          "mae_10": 1.1462864479731238,
+          "pearson": 0.8184512997972035,
+          "spearman": 0.798956733036273
+        },
+        "coherence": {
+          "n_valid": 2594,
+          "rmse_01": 0.13767077281430712,
+          "mae_01": 0.10756800981390235,
+          "rmse_10": 1.376707728143071,
+          "mae_10": 1.0756800981390235,
+          "pearson": 0.8485645862402459,
+          "spearman": 0.8347311622523726
+        }
+      }
+    }
+  }
+}

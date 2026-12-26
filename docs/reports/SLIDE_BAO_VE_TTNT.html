@@ -1,0 +1,665 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Slide Bảo vệ Đồ án TTNT — Hệ thống Chấm điểm Bài luận Tiếng Anh (AES)</title>
+  <style>
+    :root {
+      --navy: #162B49;
+      --navy-2: #1E3A5F;
+      --emerald: #059669;
+      --emerald-soft: #ECFDF5;
+      --amber: #D97706;
+      --blue: #2563EB;
+      --bg: #0F172A;
+      --card: #FFFFFF;
+      --muted: #475569;
+      --border: #E2E8F0;
+      --text: #0F172A;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: "Segoe UI", system-ui, -apple-system, Arial, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      height: 100vh;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+    }
+    .deck {
+      width: min(96vw, 1280px);
+      aspect-ratio: 16 / 9;
+      position: relative;
+      background: var(--card);
+      border-radius: 14px;
+      box-shadow: 0 24px 64px rgba(0, 0, 0, 0.45);
+      overflow: hidden;
+    }
+    .slide {
+      position: absolute;
+      inset: 0;
+      padding: 36px 48px 54px;
+      display: none;
+      flex-direction: column;
+      background: var(--card);
+    }
+    .slide.active { display: flex; }
+    .slide.cover {
+      background: linear-gradient(135deg, #0F2038 0%, #1E3A5F 58%, #065F46 100%);
+      color: #FFFFFF;
+      justify-content: center;
+      padding: 54px 68px;
+    }
+    .slide.cover .kicker {
+      font-size: 15px;
+      letter-spacing: 2px;
+      text-transform: uppercase;
+      color: #6EE7B7;
+      font-weight: 700;
+      margin-bottom: 16px;
+    }
+    .slide.cover h1 {
+      font-size: 38px;
+      line-height: 1.22;
+      font-weight: 800;
+      margin-bottom: 16px;
+      max-width: 960px;
+    }
+    .slide.cover .subtitle {
+      font-size: 19px;
+      line-height: 1.45;
+      color: #CBD5E1;
+      max-width: 880px;
+      margin-bottom: 34px;
+    }
+    .cover-badges {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+      margin-bottom: 34px;
+    }
+    .badge {
+      background: rgba(255,255,255,0.12);
+      border: 1px solid rgba(255,255,255,0.22);
+      padding: 8px 16px;
+      border-radius: 999px;
+      font-size: 14px;
+      font-weight: 600;
+      color: #ECFDF5;
+    }
+    .cover-meta {
+      border-top: 1px solid rgba(255,255,255,0.2);
+      padding-top: 18px;
+      display: flex;
+      justify-content: space-between;
+      font-size: 15px;
+      color: #E2E8F0;
+    }
+    .header {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      border-bottom: 3px solid var(--navy-2);
+      padding-bottom: 10px;
+      margin-bottom: 18px;
+    }
+    .header h2 {
+      font-size: 25px;
+      color: var(--navy);
+      font-weight: 800;
+    }
+    .header .tag {
+      font-size: 12px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 1px;
+      color: var(--emerald);
+      background: var(--emerald-soft);
+      padding: 4px 12px;
+      border-radius: 999px;
+    }
+    .content { flex: 1; display: flex; flex-direction: column; gap: 14px; min-height: 0; }
+    .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 22px; flex: 1; min-height: 0; align-items: stretch; }
+    .grid-2-wide { display: grid; grid-template-columns: 1.25fr 0.95fr; gap: 22px; flex: 1; min-height: 0; align-items: center; }
+    .grid-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; }
+    .grid-4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; }
+    .card {
+      background: #F8FAFC;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 16px 18px;
+    }
+    .card.highlight {
+      background: var(--emerald-soft);
+      border-color: #6EE7B7;
+    }
+    .card h3 { font-size: 16px; color: var(--navy); margin-bottom: 8px; font-weight: 700; }
+    .kpi {
+      background: #F8FAFC;
+      border: 1px solid var(--border);
+      border-top: 4px solid var(--emerald);
+      border-radius: 10px;
+      padding: 14px 16px;
+      text-align: center;
+    }
+    .kpi.blue { border-top-color: var(--blue); }
+    .kpi.amber { border-top-color: var(--amber); }
+    .kpi .num { font-size: 28px; font-weight: 800; color: var(--navy); }
+    .kpi .lbl { font-size: 12.5px; color: var(--muted); margin-top: 4px; font-weight: 600; }
+    ul { padding-left: 20px; display: flex; flex-direction: column; gap: 8px; }
+    li { font-size: 15px; line-height: 1.45; color: #1E293B; }
+    li strong { color: var(--navy); }
+    table { width: 100%; border-collapse: collapse; font-size: 13.2px; }
+    th { background: var(--navy-2); color: #FFF; padding: 8px 8px; text-align: center; font-weight: 700; }
+    th:first-child, td:first-child { text-align: left; padding-left: 10px; }
+    td { padding: 7px 8px; text-align: center; border-bottom: 1px solid var(--border); }
+    tr:nth-child(even) td { background: #F8FAFC; }
+    tr.win td { background: var(--emerald-soft); font-weight: 700; color: #065F46; }
+    .img-box {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      min-height: 0;
+      height: 100%;
+    }
+    .img-box img {
+      max-width: 100%;
+      max-height: 100%;
+      object-fit: contain;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      box-shadow: 0 4px 14px rgba(15, 23, 42, 0.08);
+    }
+    .caption { font-size: 12px; color: var(--muted); margin-top: 6px; font-style: italic; text-align: center; }
+    .formula {
+      background: #0F172A;
+      color: #F8FAFC;
+      font-family: Consolas, "Courier New", monospace;
+      padding: 12px 16px;
+      border-radius: 8px;
+      font-size: 13.5px;
+      line-height: 1.55;
+    }
+    .footer-bar {
+      position: absolute;
+      left: 0; right: 0; bottom: 0;
+      height: 36px;
+      padding: 0 48px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 12px;
+      color: #64748B;
+      border-top: 1px solid #F1F5F9;
+      background: #FFFFFF;
+    }
+    .slide.cover .footer-bar { display: none; }
+    .controls {
+      margin-top: 12px;
+      display: flex;
+      gap: 10px;
+      align-items: center;
+      color: #CBD5E1;
+      font-size: 13px;
+    }
+    .controls button {
+      background: #1E293B;
+      color: #F8FAFC;
+      border: 1px solid #334155;
+      padding: 6px 14px;
+      border-radius: 8px;
+      cursor: pointer;
+      font-weight: 600;
+    }
+    .controls button:hover { background: #334155; }
+    @media print {
+      body { background: #FFF; height: auto; overflow: visible; display: block; }
+      .controls { display: none !important; }
+      .deck { width: 100%; aspect-ratio: auto; box-shadow: none; border-radius: 0; overflow: visible; }
+      .slide { position: relative; display: flex !important; width: 100%; height: 100vh; page-break-after: always; }
+    }
+  </style>
+</head>
+<body>
+  <div class="deck" id="deck">
+
+    <!-- SLIDE 1 -->
+    <section class="slide cover active">
+      <div class="kicker">Đồ án Môn học Trí tuệ Nhân tạo (TTNT)</div>
+      <h1>Hệ thống Tự động Chấm điểm Bài luận Tiếng Anh Đa tiêu chí (AES)</h1>
+      <div class="subtitle">
+        Ứng dụng Desktop 100% Python sử dụng Kiến trúc AI Lai: <strong>DeBERTa-v3-base (ONNX Weight-Only INT8 Cục bộ)</strong>
+        chấm điểm định lượng kết hợp <strong>Google Gemini API + Local Fallback</strong> giải thích chi tiết &amp; gợi ý sửa lỗi.
+      </div>
+      <div class="cover-badges">
+        <span class="badge">ASAP + ASAP++ · 12.978 bài</span>
+        <span class="badge">5-Fold QWK = 0.7962 (Thắng 8/8 đề)</span>
+        <span class="badge">ONNX INT8 · 0.855s CPU · 1.03 GB RAM</span>
+        <span class="badge">52/52 Unit Tests · 8/8 QA PASS</span>
+      </div>
+      <div class="cover-meta">
+        <span>Nhóm thực hiện: Thành viên 1 ([@Dev]) &amp; Thành viên 2 ([@Data])</span>
+        <span>Năm học 2026</span>
+      </div>
+    </section>
+
+    <!-- SLIDE 2 -->
+    <section class="slide">
+      <div class="header"><h2>1. Đặt vấn đề &amp; Động lực Kiến trúc AI Lai</h2><span class="tag">Tổng quan</span></div>
+      <div class="content">
+        <div class="grid-3">
+          <div class="card">
+            <h3>Chấm thủ công</h3>
+            <ul>
+              <li>Tốn nhiều thời gian khi chấm cả lớp 50–200 bài luận.</li>
+              <li>Dễ phát sinh sai lệch chủ quan do mệt mỏi (<em>rater fatigue</em>).</li>
+            </ul>
+          </div>
+          <div class="card">
+            <h3>Chỉ dùng LLM (GPT/Gemini)</h3>
+            <ul>
+              <li>Điểm số <strong>dao động</strong> giữa các lần gọi (non-deterministic).</li>
+              <li>Tốn phí API, dính HTTP 429 khi chấm lô và <strong>không chạy được offline</strong>.</li>
+            </ul>
+          </div>
+          <div class="card highlight">
+            <h3>Giải pháp AI Lai (Đề xuất)</h3>
+            <ul>
+              <li><strong>DeBERTa-v3 ONNX cục bộ:</strong> nguồn chấm 4 điểm chuẩn, ổn định 100%, chạy offline.</li>
+              <li><strong>Gemini + Local Fallback:</strong> giải thích bám sát đúng 4 điểm cố định.</li>
+            </ul>
+          </div>
+        </div>
+        <div class="card" style="margin-top:4px;">
+          <h3>4 Mục tiêu cốt lõi của Hệ thống</h3>
+          <div class="grid-4" style="margin-top:8px;">
+            <div class="kpi"><div class="num">4 điểm</div><div class="lbl">Overall · Grammar · Vocab · Coherence (0–10)</div></div>
+            <div class="kpi blue"><div class="num">8 đề + Tự do</div><div class="lbl">Hỗ trợ 8 đề ASAP &amp; Cross-Prompt</div></div>
+            <div class="kpi"><div class="num">&lt; 1 giây</div><div class="lbl">Chạy CPU Laptop không cần GPU</div></div>
+            <div class="kpi amber"><div class="num">100% Python</div><div class="lbl">Desktop ttkbootstrap + CSV Excel</div></div>
+          </div>
+        </div>
+      </div>
+      <div class="footer-bar"><span>Hệ thống Tự động Chấm điểm Bài luận Tiếng Anh (AES)</span><span class="pnum"></span></div>
+    </section>
+
+    <!-- SLIDE 3 -->
+    <section class="slide">
+      <div class="header"><h2>2. Dữ liệu Kaggle ASAP + Nhãn Thành phần ASAP++</h2><span class="tag">M1 · EDA</span></div>
+      <div class="content">
+        <div class="grid-2">
+          <div class="img-box">
+            <img src="../figures/eda/fig01_essay_counts_by_set.png" alt="EDA Counts" />
+            <div class="caption">Phân bố 12.978 bài luận qua 8 bộ đề &amp; 3 thể loại</div>
+          </div>
+          <div class="img-box">
+            <img src="../figures/eda/fig03_score_distributions_8sets.png" alt="EDA Scores" />
+            <div class="caption">8 thang điểm rubric khác biệt lớn (0–3 đến 0–60)</div>
+          </div>
+        </div>
+        <div class="card">
+          <ul>
+            <li><strong>Ghép ASAP + ASAP++:</strong> Khớp <strong>10.685 / 10.686</strong> mẫu (Sets 1–6) + nhãn gốc Sets 7–8; duy nhất 1 mẫu thiếu trait (<code>ID=4365</code>) gán trọng số mặt nạ <code>w = 0</code>.</li>
+            <li><strong>Thách thức độ dài:</strong> <strong>43–45%</strong> bài Sets 1–2 và <strong>83.4%</strong> bài Set 8 dài vượt 512 token của BERT → thiết kế <code>max_length = 768</code> + Sliding Window.</li>
+          </ul>
+        </div>
+      </div>
+      <div class="footer-bar"><span>Hệ thống Tự động Chấm điểm Bài luận Tiếng Anh (AES)</span><span class="pnum"></span></div>
+    </section>
+
+    <!-- SLIDE 4 -->
+    <section class="slide">
+      <div class="header"><h2>3. Tiền xử lý Bảo toàn Lỗi Chính tả &amp; Chia tập Cố định</h2><span class="tag">M1 · Tiền xử lý</span></div>
+      <div class="content">
+        <div class="grid-2-wide">
+          <div class="img-box">
+            <img src="../figures/eda/fig07_cv_and_lopo_splits.png" alt="CV & LOPO Splits" />
+            <div class="caption">Phân tầng 5-Fold CV (lệch TB &lt; 0.01) &amp; 8 tập Cross-Prompt LOPO</div>
+          </div>
+          <div style="display:flex; flex-direction:column; gap:12px;">
+            <div class="card">
+              <h3>Chuẩn hóa thẻ ẩn danh ASAP</h3>
+              <ul>
+                <li>Xử lý sạch <strong>64.166 → 0</strong> thẻ (<code>@PERSON1 → Alex</code>, <code>@ORG1 → the organization</code>...) &amp; sửa mojibake <code>cp1252</code>.</li>
+                <li><strong>KHÔNG</strong> xóa stopwords, <strong>KHÔNG</strong> stemming và <strong>KHÔNG</strong> sửa chính tả để giữ nguyên tín hiệu Ngữ pháp/Từ vựng.</li>
+              </ul>
+            </div>
+            <div class="card highlight">
+              <h3>Masked Multi-Task &amp; Zero Leakage</h3>
+              <ul>
+                <li>Chuẩn hóa Min-Max về <code>[0, 1]</code>; hạ trọng số <code>w = 0.5</code> cho Grammar/Vocab ở Sets 3–6 (nhãn gộp <code>Language</code>).</li>
+                <li>Toàn bộ 4 mô hình dùng chung <code>asap_prepared.csv</code> (5-Fold CV &amp; LOPO).</li>
+              </ul>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="footer-bar"><span>Hệ thống Tự động Chấm điểm Bài luận Tiếng Anh (AES)</span><span class="pnum"></span></div>
+    </section>
+
+    <!-- SLIDE 5 -->
+    <section class="slide">
+      <div class="header"><h2>4. Mô hình DeBERTa-v3-base Multi-Task &amp; Hàm Mất mát</h2><span class="tag">M3 · Kiến trúc</span></div>
+      <div class="content">
+        <div class="grid-2">
+          <div class="card">
+            <h3>Kiến trúc &amp; Xử lý Bài luận dài</h3>
+            <ul>
+              <li><strong>Đầu vào Cross-Prompt:</strong> <code>[CLS] Prompt: &lt;đề&gt; [SEP] Essay: &lt;bài&gt; [SEP]</code></li>
+              <li><strong>Backbone:</strong> <code>microsoft/deberta-v3-base</code> (12 tầng <em>Disentangled Relative Attention</em>, <code>max_length = 768</code>).</li>
+              <li><strong>Attention-Masked Mean Pooling:</strong> Bất biến hoàn toàn theo <code>[PAD]</code> (sai số <code>&lt; 1e-5</code>).</li>
+              <li><strong>Multi-Task Head:</strong> <code>Dropout(0.2) → Linear(768→256) → GELU → LayerNorm → Linear(256→4) → Sigmoid</code>.</li>
+              <li><strong>Right-Aligned Sliding Window (768/384):</strong> Căn lề phải cửa sổ cuối, tránh mẩu đuôi ngắn gây tụt QWK ở Set 8.</li>
+            </ul>
+          </div>
+          <div style="display:flex; flex-direction:column; gap:12px;">
+            <div class="card">
+              <h3>Hàm mất mát kết hợp (Weighted Masked Loss)</h3>
+              <div class="formula" style="margin-top:8px;">
+L_reg  = sum(w * SmoothL1(y_hat, y)) / (sum(w) + eps)<br/>
+L_corr = mean_t( 1 - Pearson_w(y_hat[:,t], y[:,t]) )<br/>
+L_total = L_reg + 0.2 * L_corr
+              </div>
+              <ul style="margin-top:10px;">
+                <li><code>Smooth L1</code> tối ưu độ chính xác tuyệt đối (RMSE/MAE).</li>
+                <li><code>Batch Pearson Loss</code> tối ưu thứ tự xếp hạng &amp; QWK.</li>
+              </ul>
+            </div>
+            <div class="card highlight">
+              <h3>Tối ưu Train trên RTX 3050 (4 GB VRAM)</h3>
+              <p style="font-size:14px; line-height:1.45;">Đóng băng <code>word_embeddings</code> (128K từ) + <code>bf16</code> + <code>AdamW(fused=True)</code> + <code>eval_bs=4</code> → giảm VRAM từ <strong>4.4 GB → 2.45 GB</strong>, tăng tốc gấp <strong>3×</strong> (~13.5 phút/epoch).</p>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="footer-bar"><span>Hệ thống Tự động Chấm điểm Bài luận Tiếng Anh (AES)</span><span class="pnum"></span></div>
+    </section>
+
+    <!-- SLIDE 6 -->
+    <section class="slide">
+      <div class="header"><h2>5. Thực nghiệm 5-Fold CV: DeBERTa-v3 Thắng 8/8 Bộ đề</h2><span class="tag">M2 &amp; M3 · Kết quả</span></div>
+      <div class="content">
+        <div class="img-box" style="flex: 1.15;">
+          <img src="../figures/deberta/fig09_m3_all_models_comparison.png" alt="All Models Comparison" />
+        </div>
+        <table>
+          <thead>
+            <tr>
+              <th>Mô hình (5-Fold CV · 12.978 bài OOF)</th>
+              <th>Mean QWK</th>
+              <th>5-Fold ± SD</th>
+              <th>RMSE10</th>
+              <th>MAE10</th>
+              <th>Overall r</th>
+              <th>Grammar r</th>
+              <th>Vocab r</th>
+              <th>Coherence r</th>
+              <th>3-Trait TB r</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr><td>Baseline 1: TF-IDF + Ling + Ridge</td><td>0.7511</td><td>0.7508 ± 0.0054</td><td>1.3061</td><td>0.9781</td><td>0.8302</td><td>0.7665</td><td>0.7600</td><td>0.8084</td><td>0.7783</td></tr>
+            <tr><td>Baseline 1: TF-IDF + Ling + LightGBM</td><td>0.7602</td><td>0.7598 ± 0.0049</td><td>1.2990</td><td>0.9635</td><td>0.8322</td><td>0.7566</td><td>0.7536</td><td>0.7988</td><td>0.7697</td></tr>
+            <tr><td>Baseline 2: bert-base-uncased (512)</td><td>0.7772</td><td>0.7770 ± 0.0051</td><td>1.2618</td><td>0.9492</td><td>0.8434</td><td>0.8004</td><td>0.7906</td><td>0.8248</td><td>0.8053</td></tr>
+            <tr class="win"><td>Proposed: DeBERTa-v3-base (768 + SW)</td><td>0.7962</td><td>0.7959 ± 0.0056</td><td>1.2261</td><td>0.9222</td><td>0.8531</td><td>0.8159</td><td>0.8080</td><td>0.8395</td><td>0.8211</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="footer-bar"><span>Hệ thống Tự động Chấm điểm Bài luận Tiếng Anh (AES)</span><span class="pnum"></span></div>
+    </section>
+
+    <!-- SLIDE 7 -->
+    <section class="slide">
+      <div class="header"><h2>6. Đánh giá Cross-Prompt LOPO (T3.3) &amp; Phân tích Lỗi (T3.4)</h2><span class="tag">Phân tích Chuyên sâu</span></div>
+      <div class="content">
+        <div class="img-box" style="flex: 1.2;">
+          <img src="../figures/deberta/fig10_m3_lopo_and_error_analysis.png" alt="LOPO & Error Analysis" />
+        </div>
+        <div class="grid-2">
+          <div class="card">
+            <h3>Phát hiện Cross-Prompt LOPO (8 bộ đề chưa thấy)</h3>
+            <ul>
+              <li>Mean QWK = <strong>0.5382</strong>, nhưng <strong>Within-Prompt Overall r = 0.7692</strong> &amp; <strong>3-Trait r = 0.7333</strong> (kể cả Set 8 <code>r = 0.7248</code>).</li>
+              <li>Giảm QWK do <strong>dịch chuyển độ dài &amp; thang rubric</strong>, không mất năng lực xếp hạng bài viết.</li>
+            </ul>
+          </div>
+          <div class="card">
+            <h3>Phân tích Top-20 Sai số Lớn nhất (100% ở Set 3–4)</h3>
+            <ul>
+              <li><strong>40% (8/20)</strong> do nhiễu nhãn gốc Kaggle ASAP (<code>ID=9870</code> 5 từ nhưng nhãn <code>3/3</code>).</li>
+              <li><strong>30% (6/20)</strong> do thang <code>0–3</code> thô (mỗi bậc = 3.33 điểm/10). Nhóm luận dài MAE chỉ <strong>0.51–0.79</strong>.</li>
+            </ul>
+          </div>
+        </div>
+      </div>
+      <div class="footer-bar"><span>Hệ thống Tự động Chấm điểm Bài luận Tiếng Anh (AES)</span><span class="pnum"></span></div>
+    </section>
+
+    <!-- SLIDE 8 -->
+    <section class="slide">
+      <div class="header"><h2>7. Tối ưu Triển khai CPU: ONNX Weight-Only INT8 + FP16 Embed</h2><span class="tag">T3.5 · T3.6</span></div>
+      <div class="content">
+        <div class="grid-4">
+          <div class="kpi"><div class="num">328.8 MB</div><div class="lbl">Giảm 53.2% (từ 702.95 MB)</div></div>
+          <div class="kpi blue"><div class="num">0.8011</div><div class="lbl">ONNX INT8 QWK (Δ = -0.0013)</div></div>
+          <div class="kpi"><div class="num">0.855 s</div><div class="lbl">Tốc độ CPU TB (mục tiêu ≤ 3.5s)</div></div>
+          <div class="kpi amber"><div class="num">1.03 GB</div><div class="lbl">RAM đỉnh RSS (mục tiêu ≤ 1.5 GB)</div></div>
+        </div>
+        <div class="grid-2" style="margin-top:6px;">
+          <div class="card">
+            <h3>Thách thức Activation Outlier của DeBERTa-v3</h3>
+            <ul>
+              <li><code>quantize_dynamic</code> INT8/UINT8 chuẩn gây hỏng đầu ra (<code>max_diff = 0.57–0.78</code>).</li>
+              <li>Nguyên nhân: tầng FFN DeBERTa-v3 có outlier cực lớn (<code>layer.3.intermediate.dense act_max = 221.27</code>, <code>w_max = 47.05</code>).</li>
+            </ul>
+          </div>
+          <div class="card highlight">
+            <h3>Giải pháp kỹ thuật đạt chuẩn Production</h3>
+            <ul>
+              <li><strong>Weight-Only INT8</strong> (<code>MatMulNBitsQuantizer</code>, <code>bits=8, block=128</code>) giữ toàn bộ activation &amp; head ở <strong>FP32</strong>.</li>
+              <li>Nén bảng <code>word_embeddings</code> (128K từ) sang <strong>FP16 + Cast</strong> không mất mát (-197 MB) → <code>max_diff = 0.00338</code>.</li>
+            </ul>
+          </div>
+        </div>
+      </div>
+      <div class="footer-bar"><span>Hệ thống Tự động Chấm điểm Bài luận Tiếng Anh (AES)</span><span class="pnum"></span></div>
+    </section>
+
+    <!-- SLIDE 9 -->
+    <section class="slide">
+      <div class="header"><h2>8. Giải thích Score-grounded (Gemini API) &amp; Local Fallback</h2><span class="tag">M4 · T6.3</span></div>
+      <div class="content">
+        <div class="grid-2">
+          <div class="card">
+            <h3>Cơ chế Score-grounded Prompting (feedback.py)</h3>
+            <ul>
+              <li>Khóa cứng 4 điểm số từ DeBERTa-v3; gọi <code>gemini-2.5-flash</code> (<code>temperature=0.2</code>, timeout cứng <code>15s</code>).</li>
+              <li>Ép phản hồi JSON Schema 4 mục tiếng Việt + mảng <code>suggestions</code> yêu cầu trích dẫn nguyên văn tiếng Anh.</li>
+              <li>Chống <em>prompt injection</em> từ nội dung bài làm của học sinh.</li>
+              <li><strong>Local Fallback:</strong> Mọi lỗi mạng / thiếu API key / HTTP 429 tự chuyển mượt sang nhận xét 4 khung điểm + thống kê từ/câu/TTR (<strong>1.2 ms/bài</strong>).</li>
+            </ul>
+          </div>
+          <div class="card highlight">
+            <h3>Đánh giá 40 Bài luận Fold 4 Phân tầng (T6.3)</h3>
+            <table style="margin-top:8px;">
+              <thead><tr><th>Tiêu chí kiểm định (40 bài · 8 Sets)</th><th>Kết quả</th></tr></thead>
+              <tbody>
+                <tr><td>MAE DeBERTa-v3 ONNX trên 40 mẫu</td><td><strong>0.89 điểm/10</strong></td></tr>
+                <tr><td>Tốc độ chấm điểm ONNX-CPU TB</td><td><strong>535 ms/bài</strong></td></tr>
+                <tr><td>Hợp lệ Schema 4 mục (Fallback)</td><td><strong>40/40 (100%)</strong></td></tr>
+                <tr><td>Khớp khung mức điểm &amp; đủ 3 tiêu chí</td><td><strong>40/40 (100%)</strong></td></tr>
+                <tr><td>Kịch bản Live Gemini (trích dẫn nguyên văn)</td><td>Sẵn sàng 1 lệnh <code>--mode gemini</code></td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+      <div class="footer-bar"><span>Hệ thống Tự động Chấm điểm Bài luận Tiếng Anh (AES)</span><span class="pnum"></span></div>
+    </section>
+
+    <!-- SLIDE 10 -->
+    <section class="slide">
+      <div class="header"><h2>9. Ứng dụng Desktop 100% Python — Tab 1 Chấm bài Đơn lẻ</h2><span class="tag">M5 · GUI</span></div>
+      <div class="content">
+        <div class="grid-2-wide">
+          <div class="img-box">
+            <img src="../figures/gui/gui_tab1_single_scoring.png" alt="Tab 1 Single Scoring" />
+          </div>
+          <div class="card">
+            <h3>Điểm nổi bật kỹ thuật GUI</h3>
+            <ul>
+              <li>Chạy thẳng <code>python main.py</code>, mở cửa sổ trong <strong>0.727s</strong>, <strong>không import PyTorch</strong> lúc khởi động.</li>
+              <li>Hỗ trợ đủ 8 đề ASAP (kèm <em>Xem đề</em>) &amp; <strong>Đề bài tự do</strong>; mở trực tiếp <code>.txt</code>, <code>.docx</code>, <code>.pdf</code>.</li>
+              <li>Biểu đồ 3 tiêu chí nhúng <code>matplotlib</code> (khởi tạo lười).</li>
+              <li>An toàn đa luồng 100% (<code>daemon=True</code> + <code>SimpleQueue</code> + <code>after(20)</code>).</li>
+            </ul>
+          </div>
+        </div>
+      </div>
+      <div class="footer-bar"><span>Hệ thống Tự động Chấm điểm Bài luận Tiếng Anh (AES)</span><span class="pnum"></span></div>
+    </section>
+
+    <!-- SLIDE 11 -->
+    <section class="slide">
+      <div class="header"><h2>10. Chấm Hàng loạt 15 Tệp Hỗn hợp &amp; Cửa sổ Chi tiết</h2><span class="tag">M5 · Batch &amp; Detail</span></div>
+      <div class="content">
+        <div class="grid-2">
+          <div class="img-box">
+            <img src="../figures/gui/gui_tab2_batch_scoring.png" alt="Tab 2 Batch" />
+            <div class="caption">Tab 2: 15 tệp hỗn hợp hoàn tất trong 9.88s (12 thành công, 3 tệp lỗi bắt chuẩn)</div>
+          </div>
+          <div class="img-box">
+            <img src="../figures/gui/gui_detail_window.png" alt="Detail Window" />
+            <div class="caption">DetailWindow: Xem toàn văn, biểu đồ 3 tiêu chí &amp; nút cập nhật giải thích Gemini</div>
+          </div>
+        </div>
+      </div>
+      <div class="footer-bar"><span>Hệ thống Tự động Chấm điểm Bài luận Tiếng Anh (AES)</span><span class="pnum"></span></div>
+    </section>
+
+    <!-- SLIDE 12 -->
+    <section class="slide">
+      <div class="header"><h2>11. Tab Lịch sử, Xuất CSV Chuẩn Excel &amp; Kiểm thử (52/52 PASS)</h2><span class="tag">T6.2 · QA Gate</span></div>
+      <div class="content">
+        <div class="grid-2">
+          <div class="img-box">
+            <img src="../figures/gui/gui_tab3_history.png" alt="Tab 3 History" />
+            <div class="caption">Tab 3: Tìm kiếm, lọc theo đề, Xuất CSV 14 cột BOM UTF-8-SIG + QUOTE_ALL</div>
+          </div>
+          <div style="display:flex; flex-direction:column; gap:12px;">
+            <div class="card">
+              <h3>Kiểm thử Tự động — 52 / 52 PASS</h3>
+              <ul>
+                <li><code>test_losses_and_metrics.py</code>: <strong>25/25</strong> (khớp sklearn/scipy &lt; 1e-12)</li>
+                <li><code>test_m3_pipeline.py</code>: <strong>2/2</strong> (CV, LOPO, Sliding Window, ONNX)</li>
+                <li><code>test_m4_modules.py</code>: <strong>18/18</strong> (ONNX độc lập không torch, CSV lock)</li>
+                <li><code>test_m5_gui.py</code>: <strong>7/7</strong> (đủ 4 Tab, DetailWindow, daemon threads)</li>
+              </ul>
+            </div>
+            <div class="card highlight">
+              <h3>Nghiệm thu QA-01 → QA-08 (8/8 PASS)</h3>
+              <p style="font-size:14px; line-height:1.45;">Pass toàn bộ kịch bản thực tế trên 15 tệp <code>demo_samples/</code> (PDF scan, file rỗng, PNG sai định dạng, offline hoàn toàn, xuất Excel UTF-8-SIG, bắt khóa file <code>PermissionError</code>).</p>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="footer-bar"><span>Hệ thống Tự động Chấm điểm Bài luận Tiếng Anh (AES)</span><span class="pnum"></span></div>
+    </section>
+
+    <!-- SLIDE 13 -->
+    <section class="slide">
+      <div class="header"><h2>12. Trình diễn Trực tiếp trên PyCharm (Live Demo — 5 phút)</h2><span class="tag">T6.6 · Demo</span></div>
+      <div class="content">
+        <div class="grid-2">
+          <div class="card">
+            <h3>5 Kịch bản Demo trực tiếp</h3>
+            <ul>
+              <li><strong>Bước 1 (0:30):</strong> Run <code>main.py</code> trong PyCharm → cửa sổ lên &lt; 1s, tự nạp <code>ONNX-CPU</code>.</li>
+              <li><strong>Bước 2 (1:00):</strong> Chấm bài <code>02_set1_good_computers.txt</code> (ASAP 12/12 → máy chấm <strong>9.3/10, 11/12</strong>).</li>
+              <li><strong>Bước 3 (0:45):</strong> Đổi sang <strong>Đề tự do</strong>, mở file Word <code>11_free_prompt_ai_education_strong.docx</code> (<strong>8.4/10</strong>).</li>
+              <li><strong>Bước 4 (1:15):</strong> Tab 2 chọn thư mục <code>demo_samples/</code> (15 tệp hỗn hợp) → chấm lô <strong>~10s</strong>, xem 3 tệp lỗi bắt chuẩn.</li>
+              <li><strong>Bước 5 (1:15):</strong> Nhấp đúp xem <code>DetailWindow</code> + Tab 3 <strong>Xuất CSV báo cáo</strong> mở trực tiếp trên Excel Windows.</li>
+            </ul>
+          </div>
+          <div class="img-box">
+            <img src="../figures/gui/gui_tab4_settings.png" alt="Tab 4 Settings" />
+            <div class="caption">Tab 4: Kiểm tra trọng số cục bộ, nhập GEMINI_API_KEY &amp; kiểm tra kết nối</div>
+          </div>
+        </div>
+      </div>
+      <div class="footer-bar"><span>Hệ thống Tự động Chấm điểm Bài luận Tiếng Anh (AES)</span><span class="pnum"></span></div>
+    </section>
+
+    <!-- SLIDE 14 -->
+    <section class="slide">
+      <div class="header"><h2>13. Kết luận &amp; Hướng Phát triển Tương lai</h2><span class="tag">Tổng kết</span></div>
+      <div class="content">
+        <div class="grid-2">
+          <div class="card highlight">
+            <h3>Đóng góp chính của Đồ án</h3>
+            <ul>
+              <li>Pipeline chuẩn hóa <strong>12.978 bài ASAP + ASAP++</strong> sạch, bảo toàn lỗi chính tả, chia tập không rò rỉ.</li>
+              <li><code>DeBERTa-v3-base</code> đạt <strong>Mean QWK = 0.7962</strong>, vượt cả 3 Baseline trên <strong>8/8 bộ đề</strong>; chứng minh khả năng xếp hạng Cross-Prompt (<code>Within-Prompt r = 0.769</code>).</li>
+              <li>Giải quyết bài toán <em>activation outlier</em> bằng <strong>ONNX Weight-Only INT8 + FP16 Embed</strong> (<strong>0.855s/bài CPU, 1.03 GB RAM, ΔQWK = -0.0013</strong>).</li>
+              <li>Hoàn thiện ứng dụng Desktop 100% Python bền bỉ cả Online lẫn Offline (<strong>52/52 tests · 8/8 QA PASS</strong>).</li>
+            </ul>
+          </div>
+          <div class="card">
+            <h3>Hướng mở rộng tương lai</h3>
+            <ul>
+              <li>Đưa toàn văn bài đọc nguồn (<em>source passage</em>) vào Sets 3–6 để phát hiện bài hiểu sai nội dung gốc.</li>
+              <li>Huấn luyện đối kháng mẫu lạc đề (<em>adversarial off-topic sampling</em>).</li>
+              <li>Nghiên cứu hiệu chỉnh thang điểm không nhãn (<em>Zero-Shot Calibration</em>) nâng QWK Cross-Prompt LOPO.</li>
+              <li>Tích hợp tùy chọn OCR cục bộ cho bài viết tay / PDF ảnh quét.</li>
+            </ul>
+          </div>
+        </div>
+        <div style="text-align:center; padding-top:8px; font-size:20px; font-weight:800; color:var(--navy);">
+          Trân trọng cảm ơn Thầy/Cô đã lắng nghe! — Mời Thầy/Cô đặt câu hỏi phản biện.
+        </div>
+      </div>
+      <div class="footer-bar"><span>Hệ thống Tự động Chấm điểm Bài luận Tiếng Anh (AES)</span><span class="pnum"></span></div>
+    </section>
+
+  </div>
+
+  <div class="controls">
+    <button id="prevBtn">← Trước</button>
+    <span id="counter">1 / 14</span>
+    <button id="nextBtn">Tiếp →</button>
+    <button id="fsBtn">Toàn màn hình (F)</button>
+    <button onclick="window.print()">In / Xuất PDF</button>
+  </div>
+
+  <script>
+    const slides = Array.from(document.querySelectorAll('.slide'));
+    let idx = 0;
+    function render() {
+      slides.forEach((s, i) => {
+        s.classList.toggle('active', i === idx);
+        const pn = s.querySelector('.pnum');
+        if (pn) pn.textContent = `${i + 1} / ${slides.length}`;
+      });
+      document.getElementById('counter').textContent = `${idx + 1} / ${slides.length}`;
+    }
+    function go(d) { idx = Math.max(0, Math.min(slides.length - 1, idx + d)); render(); }
+    document.getElementById('prevBtn').onclick = () => go(-1);
+    document.getElementById('nextBtn').onclick = () => go(1);
+    document.getElementById('fsBtn').onclick = () => {
+      if (!document.fullscreenElement) document.getElementById('deck').requestFullscreen?.();
+      else document.exitFullscreen?.();
+    };
+    window.addEventListener('keydown', (e) => {
+      if (['ArrowRight', ' ', 'PageDown'].includes(e.key)) { e.preventDefault(); go(1); }
+      else if (['ArrowLeft', 'PageUp'].includes(e.key)) { e.preventDefault(); go(-1); }
+      else if (e.key.toLowerCase() === 'f') { document.getElementById('fsBtn').click(); }
+    });
+    render();
+  </script>
+</body>
+</html>

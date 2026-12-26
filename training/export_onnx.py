@@ -33,6 +33,7 @@ from __future__ import annotations
 import argparse
 import inspect
 import json
+import logging
 import os
 import shutil
 import sys
@@ -138,6 +139,94 @@ def _copy_tokenizer_assets(src_dir: Path, dst_dir: Path) -> list[str]:
     return copied
 
 
+def _compress_large_embedding_tables_fp16(onnx_path: Path, min_elements: int = 10_000_000) -> int:
+    """
+    Nén bảng tra từ lớn (VD: `word_embeddings` 128100×768 của DeBERTa-v3) từ FP32 sang FP16
+    kèm 1 nút `Cast(FLOAT)` ngay sau `Gather`. Giảm ~197 MB dung lượng & RAM với sai số ≈ 0
+    (do pretrained DeBERTa-v3 vốn ở FP16).
+    """
+    import onnx
+    from onnx import TensorProto, helper, numpy_helper
+
+    model_proto = onnx.load(str(onnx_path))
+    graph = model_proto.graph
+    init_map = {init.name: idx for idx, init in enumerate(graph.initializer)}
+
+    converted = 0
+    new_nodes = []
+    for node in graph.node:
+        if node.op_type == "Gather" and len(node.input) >= 1 and node.input[0] in init_map:
+            init_idx = init_map[node.input[0]]
+            init = graph.initializer[init_idx]
+            n_elems = int(np.prod(list(init.dims))) if init.dims else 0
+            if init.data_type == TensorProto.FLOAT and n_elems >= min_elements:
+                arr_fp16 = numpy_helper.to_array(init).astype(np.float16)
+                graph.initializer[init_idx].CopyFrom(numpy_helper.from_array(arr_fp16, name=init.name))
+                orig_out = node.output[0]
+                fp16_out = f"{orig_out}_fp16"
+                node.output[0] = fp16_out
+                cast_node = helper.make_node(
+                    "Cast",
+                    inputs=[fp16_out],
+                    outputs=[orig_out],
+                    name=f"{node.name}_cast_fp32",
+                    to=TensorProto.FLOAT,
+                )
+                new_nodes.append(node)
+                new_nodes.append(cast_node)
+                converted += 1
+                continue
+        new_nodes.append(node)
+
+    if converted > 0:
+        del graph.node[:]
+        graph.node.extend(new_nodes)
+        onnx.save_model(model_proto, str(onnx_path), save_as_external_data=False)
+    return converted
+
+
+def _quantize_onnx_int8(fp32_path: Path, int8_path: Path, hidden_size: int) -> str:
+    """
+    Lượng tử hóa Weight-Only INT8 block-wise (`MatMulNBitsQuantizer`, giữ activation & head ở FP32)
+    để miễn nhiễm với activation outlier cực lớn của DeBERTa-v3 (~220 ở FFN), kèm nén FP16 không mất mát
+    cho bảng `word_embeddings` 128K từ. Fallback về `quantize_dynamic` nếu ORT cũ không có `MatMulNBitsQuantizer`.
+    """
+    try:
+        from onnxruntime.quantization.matmul_nbits_quantizer import MatMulNBitsQuantizer
+
+        q_logger = logging.getLogger("onnxruntime.quantization.matmul_nbits_quantizer")
+        prev_level = q_logger.level
+        q_logger.setLevel(logging.WARNING)
+        try:
+            block_size = 128 if hidden_size >= 128 else max(16, int(hidden_size))
+            quantizer = MatMulNBitsQuantizer(
+                model=str(fp32_path),
+                bits=8,
+                block_size=block_size,
+                is_symmetric=True,
+                op_types_to_quantize=("MatMul",),
+            )
+            quantizer.process()
+            quantizer.model.save_model_to_file(str(int8_path))
+        finally:
+            q_logger.setLevel(prev_level)
+
+        n_emb = _compress_large_embedding_tables_fp16(int8_path)
+        suffix = "+fp16_embed" if n_emb > 0 else ""
+        return f"weight_only_int8_block{block_size}_sym{suffix}"
+    except Exception as exc:
+        from onnxruntime.quantization import QuantType, quantize_dynamic
+
+        print(f"  [Cảnh báo] MatMulNBitsQuantizer không khả dụng ({exc}), fallback quantize_dynamic...", flush=True)
+        quantize_dynamic(
+            model_input=str(fp32_path),
+            model_output=str(int8_path),
+            weight_type=QuantType.QUInt8,
+            op_types_to_quantize=["MatMul", "Gemm"],
+        )
+        return "dynamic_uint8_matmul_gemm"
+
+
 def export_and_quantize(
     checkpoint_dir: Path,
     output_dir: Path,
@@ -145,10 +234,9 @@ def export_and_quantize(
     keep_fp32: bool = False,
     num_threads: int = 0,
 ) -> dict[str, Any]:
-    """Xuất PyTorch bundle sang ONNX FP32 -> lượng tử hóa động INT8 và đóng gói `models/deberta_aes_onnx/`."""
+    """Xuất PyTorch bundle sang ONNX FP32 -> lượng tử hóa Weight-Only INT8 và đóng gói `models/deberta_aes_onnx/`."""
     import onnx
     import torch
-    from onnxruntime.quantization import QuantType, quantize_dynamic
 
     from training.losses_and_metrics import TARGET_NAMES as _T
     # Import theo tên tệp vì `03_train_deberta_v3` bắt đầu bằng chữ số
@@ -251,14 +339,9 @@ def export_and_quantize(
     max_diff_fp32 = float(np.max(np.abs(pt_scores_np - ort_fp32_scores)))
     del sess_fp32
 
-    # Lượng tử hóa động INT8 (chỉ lượng tử hóa MatMul & Gemm để giữ chính xác LayerNorm/Embedding/Attention)
-    print(f"[ONNX Export] Lượng tử hóa động INT8 -> {int8_path}", flush=True)
-    quantize_dynamic(
-        model_input=str(fp32_path),
-        model_output=str(int8_path),
-        weight_type=QuantType.QInt8,
-        op_types_to_quantize=["MatMul", "Gemm"],
-    )
+    # Lượng tử hóa Weight-Only INT8 (giữ activation FP32 tránh outlier DeBERTa-v3 + nén FP16 bảng word_embeddings)
+    print(f"[ONNX Export] Lượng tử hóa Weight-Only INT8 -> {int8_path}", flush=True)
+    quant_method = _quantize_onnx_int8(fp32_path, int8_path, hidden_size=int(model.hidden_size))
 
     sess_int8 = _create_ort_session(int8_path, num_threads=num_threads)
     ort_int8_scores, ort_int8_pooled = sess_int8.run(
@@ -287,7 +370,7 @@ def export_and_quantize(
         "head_weights_npz": HEAD_WEIGHTS_NPZ_NAME,
         "onnx_opset": opset,
         "onnx_outputs": ["scores", "pooled"],
-        "quantization": "dynamic_int8_matmul_gemm",
+        "quantization": quant_method,
         "size_fp32_mb": round(fp32_mb, 2),
         "size_int8_mb": round(int8_mb, 2),
         "target_names": list(_T),
@@ -344,6 +427,10 @@ def verify_qwk_drift(
     if max_samples is not None:
         sub = sub.iloc[:max_samples].reset_index(drop=True)
 
+    # Sắp xếp theo độ dài văn bản để giảm đệm thừa (tăng tốc CPU ~3×, kết quả số học giữ nguyên 100%)
+    order = np.argsort(sub["essay_clean"].astype(str).str.len().to_numpy())
+    sub = sub.iloc[order].reset_index(drop=True)
+
     prompts = [f"Prompt: {p}" for p in sub["prompt_text"].astype(str)]
     essays = [f"Essay: {e}" for e in sub["essay_clean"].astype(str)]
     y_true = sub[TARGET_COLS].to_numpy(dtype=np.float64)
@@ -354,6 +441,8 @@ def verify_qwk_drift(
 
     print(f"\n[QWK Verification] Đối chiếu PyTorch vs ONNX INT8 trên {len(sub):,} bài (Fold {verify_fold})...", flush=True)
     sess = _create_ort_session(onnx_int8_path, num_threads=num_threads)
+    pt_device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
+    pt_model.to(pt_device)
     pt_model.eval()
 
     pt_preds_list: list[np.ndarray] = []
@@ -374,10 +463,15 @@ def verify_qwk_drift(
             ids_np = enc["input_ids"].astype(np.int64)
             mask_np = enc["attention_mask"].astype(np.int64)
 
-            pt_out = pt_model(torch.from_numpy(ids_np), torch.from_numpy(mask_np)).numpy()
+            pt_out = pt_model(
+                torch.from_numpy(ids_np).to(pt_device),
+                torch.from_numpy(mask_np).to(pt_device),
+            ).float().cpu().numpy()
             ort_out = sess.run(["scores"], {"input_ids": ids_np, "attention_mask": mask_np})[0]
             pt_preds_list.append(np.clip(pt_out, 0.0, 1.0))
             ort_preds_list.append(np.clip(ort_out, 0.0, 1.0))
+
+    pt_model.to("cpu")
 
     pt_preds = np.vstack(pt_preds_list)
     ort_preds = np.vstack(ort_preds_list)

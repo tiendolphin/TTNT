@@ -19,6 +19,7 @@ dataset/processed/*
 !dataset/processed/.gitkeep
 models/*
 !models/README.md
+training/results/*/checkpoints/
 *.onnx
 *.safetensors
 *.pt
