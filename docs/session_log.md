@@ -305,6 +305,117 @@
 
 ---
 
+## Phiên #14 — 2026-12-24 *(Checkpoint tạm dừng giữa M3)*
+- **Mục tiêu phiên:**
+  - Bắt đầu triển khai toàn bộ **Milestone M3 (`T3.2`–`T3.6`)** trên RTX 3050 4 GB cục bộ; tạm dừng sạch có checkpoint theo yêu cầu người dùng sau khi xong trọn vẹn **Fold 0 / 5** của `T3.2`.
+- **Các tệp đã tạo / cập nhật (trên nhánh `dev`):**
+  - Môi trường `.venv`: cài thêm `tiktoken 0.14.0`; tải cục bộ `microsoft/deberta-v3-base` (`350.65 MB` + `tokenizer.json 8.26 MB`) vào `models/hf_pretrained/deberta-v3-base/` (gitignored).
+  - `training/03_train_deberta_v3.py`:
+    1. Sửa lỗi `transformers 5.x` tự nạp `microsoft/deberta-v3-base` ở `torch.float16` (ép `.float()` FP32 master weights để không underflow khi train AMP).
+    2. Bật `AdamW(fused=True)` + TF32 và thêm cờ `--freeze-word-embeddings` (đóng băng 98.4M tham số tra từ, giữ 100% 12 tầng Transformer + head được train): hạ đỉnh VRAM từ `4268 MB` (tràn WDDM) xuống `2505 MB / 4096 MB`, đẩy tốc độ từ `~42 phút/epoch` xuống `~16–18 phút/epoch`.
+    3. Nâng cấp `predict_single_sliding_window()` sang **Sliding Window căn lề phải đủ độ dài (`768/384`, không tạo đoạn cụt ở cửa sổ cuối)** — phục hồi Set 8 QWK từ `0.6602` lên `0.7485` (`+0.0883`) và Mean QWK Fold 0 từ `0.7712` lên **`0.7855`**.
+  - `scorer.py`: Đồng bộ thuật toán Sliding Window căn lề phải (`window=max_length`, `stride=max_length//2`) khớp `03_train_deberta_v3.py`.
+  - `training/export_onnx.py`: Tối ưu `verify_qwk_drift()` chạy PyTorch FP32 trên GPU (khi có CUDA) cho tốc độ đối chiếu nhanh gấp ~50×, ONNX INT8 vẫn chạy CPU chuẩn.
+  - `.gitignore`: Thêm `training/results/*/checkpoints/` để không vô tình commit checkpoint/tokenizer cục bộ.
+  - **Checkpoint đã lưu an toàn cho `T3.2` (Fold 0 / 5 hoàn tất):**
+    - `training/results/deberta_v3/deberta_cv_fold0_metrics.json` & `deberta_cv_fold0_oof.csv`
+    - `training/results/deberta_v3/checkpoints/deberta_cv_fold0/` & `checkpoints/best_overall/` (`model.safetensors`, `config.json`, `aes_head_config.json`, `tokenizer.json`, `tokenizer_config.json`)
+- **Kết quả Fold 0 (`T3.2` — đã kiểm chứng):**
+  - **Mean QWK = `0.7855`** (vượt Baseline 2 BERT Fold 0 `0.7687` tới **`+0.0168`**), **RMSE10 = `1.2207`**, **3-Trait Pearson $r$ = `0.8192`** (Set 1=`0.8236`, Set 2=`0.6584`, Set 3=`0.6950`, Set 4=`0.8411`, Set 5=`0.8293`, Set 6=`0.8266`, Set 7=`0.8617`, Set 8=`0.7485`).
+  - `training/test_m3_pipeline.py`: **2 / 2 PASS** (`6.6s`).
+  - GPU đã giải phóng hoàn toàn (`0 MiB`, `0%`).
+- **Trạng thái Taskboard:** **`30 / 41`** *(giữ nguyên `T3.2` chưa tick vì mới xong Fold 0/5; toàn bộ kết quả Fold 0 đã lưu để resume tự động)*.
+- **Việc cần làm khi tiếp tục (1 lệnh resume từ Fold 1):**
+  1. Chạy tiếp `T3.2` (tự động nạp sẵn Fold 0 `0.7855` và train tiếp Fold 1 → Fold 4):
+     ```powershell
+     $env:PYTORCH_CUDA_ALLOC_CONF='max_split_size_mb:128'; .venv\Scripts\python.exe training/03_train_deberta_v3.py --mode cv --model-name models/hf_pretrained/deberta-v3-base --output-dir training/results/deberta_v3 --folds 0 1 2 3 4 --max-length 768 --epochs 4 --batch-size 4 --grad-accum 4 --eval-batch-size 8 --precision auto --freeze-word-embeddings --keep-only-best-overall --eval-sliding-window --sw-window 768 --sw-stride 384
+     ```
+  2. Tiếp tục lần lượt `T3.3` (Cross-Prompt LOPO 8 sets), `T3.4` (phân tích lỗi Top-20), `T3.5` (xuất ONNX INT8 & kiểm chứng QWK `< 0.005`), `T3.6` (benchmark CPU/RAM + test `scorer.py`/`test_pipeline.py`), tổng hợp biểu đồ & chốt `docs/taskboard.md`.
+
+---
+
+## Phiên #15 — 2026-12-25 *(Hoàn tất `T3.2`, `T3.4`, `T3.5`, `T3.6` — Tạm dừng `T3.3` có checkpoint)*
+- **Mục tiêu phiên:**
+  - Chạy tiếp toàn bộ Milestone M3 (`T3.2` → `T3.6`); tạm dừng sạch `T3.3` (Cross-Prompt LOPO) theo yêu cầu người dùng sau khi đã hoàn tất và nghiệm thu 4/5 task còn lại (`T3.2`, `T3.4`, `T3.5`, `T3.6`).
+- **Các tệp đã tạo / cập nhật:**
+  - `training/03_train_deberta_v3.py`: Sửa lỗi nạp `config.json` `dtype="float16"` thành `float32` trong `save_model_bundle`/`load_model_bundle` (tránh lỗi `Half vs Float` trên `transformers 5.x`), bổ sung `torch.cuda.empty_cache()` cuối mỗi epoch và `map_location="cpu"` + `del ckpt` khi resume (triệt tiêu rò `736 MB` VRAM khi khôi phục giữa fold).
+  - `scorer.py`: Ép `enc_config.dtype = "float32"` + `.float()` trong `_build_pytorch_model` để nạp sạch bundle PyTorch.
+  - `training/export_onnx.py`: Nâng cấp sang **Weight-Only INT8 block-wise (`MatMulNBitsQuantizer`, `bits=8, block_size=128, is_symmetric=True`, giữ activation & head ở FP32)** miễn nhiễm với activation outlier cực lớn của DeBERTa-v3 (`act_max=221.3, w_max=47.1`), kết hợp nén **FP16 không mất mát** cho bảng `word_embeddings` 128K từ (`-197 MB`), và sắp xếp theo độ dài văn bản khi đối chiếu QWK.
+  - **Sản phẩm `T3.2` (5-Fold CV hoàn tất):**
+    - `training/results/deberta_v3/deberta_cv_fold{0..4}_{metrics.json,oof.csv}`, `deberta_cv_metrics.json`, `deberta_cv_oof.csv` (`12.978` dòng), `error_analysis_top20.csv`, `checkpoints/best_overall/` (Fold 4, `QWK = 0.8012`).
+  - **Sản phẩm `T3.4` (Error Analysis hoàn tất):**
+    - `docs/reports/t3_4_error_analysis.csv` (20 dòng phân tích chi tiết, chuẩn `utf-8-sig` + `QUOTE_ALL`) và `docs/reports/t3_4_error_analysis_summary.md`.
+  - **Sản phẩm `T3.5` & `T3.6` (ONNX INT8 & Benchmark hoàn tất):**
+    - `models/deberta_aes_onnx/` (`model_quantized.onnx` `328.84 MB`, `head_weights.npz` `0.76 MB`, `aes_head_config.json`, `config.json`, `tokenizer.json`, `tokenizer_config.json`, `onnx_export_report.json`, `cpu_benchmark_t36.json` — bản sao JSON lưu thêm tại `training/results/deberta_v3/`).
+  - **Checkpoint tạm `T3.3` (LOPO):** `_resume_deberta_lopo_set1.pt` + `_best_state_deberta_lopo_set1.pt` (xong Set 1 Epoch 1/4 trong `742.8s` = `12.4 phút`, `Val QWK = 0.6883`, `VRAM = 2518 MB`).
+  - Cập nhật `docs/taskboard.md` (**M3 `5/6` 🔄**, Tổng **`34 / 41` — 83%**, điền bảng Mục 4.1) và `docs/session_log.md`.
+- **Kết quả Thực nghiệm & Kiểm thử:**
+  - **`T3.2` (5-Fold CV OOF trên 12.978 bài):** **Mean QWK = `0.7962`** (`0.7959 ± 0.0056`: `F0=0.7855, F1=0.7964, F2=0.8003, F3=0.7962, F4=0.8012`), **RMSE10 = `1.2261`**, **MAE10 = `0.9222`**, **Overall `r=0.8531 / ρ=0.8509`**, **3-Trait TB `r=0.8211`** (`G=0.8159, V=0.8080, C=0.8395`). Vượt cả Ridge, LightGBM và BERT-base trên **8/8 bộ đề**: `S1=0.8420 (+0.033), S2=0.7141, S3=0.7111, S4=0.8330, S5=0.8252, S6=0.8225, S7=0.8492, S8=0.7721 (+0.030)`.
+  - **`T3.5` (ONNX Weight-Only INT8 vs PyTorch FP32 trên 2.595 bài Fold 4):** Dung lượng `702.95 MB → 328.84 MB (-53.2%)`; `max |PyTorch - ONNX INT8| = 0.003383`; **PyTorch QWK = `0.7998` vs ONNX INT8 QWK = `0.8011` (`Δ = -0.00130 < 0.005` ✅ PASS)**.
+  - **`T3.6` (Benchmark CPU tiến trình độc lập):** TB **`0.855s/bài`** (`len 256=0.299s, 384=0.545s, 512=0.828s, 768=1.749s` ≤ `3.5s` ✅), RAM đỉnh **`1.03 GB`** (≤ `1.5 GB` ✅). `test_pipeline.py --mode both --mock-online` PASS (`256 ms`), `EssayScorer` thật chấm chính xác Set 8 > 800 từ (`40/60` = đúng điểm giám khảo, `win=2`).
+  - GPU đã giải phóng (`0 MiB`, `0%`).
+- **Trạng thái Taskboard:** **`34 / 41`** (M0 `3/3` ✅, M1 `7/7` ✅, M2 `5/5` ✅, M3 `5/6` 🔄, M4 `7/7` ✅, M5 `7/7` ✅ — đã hoàn thành thêm: `T3.2`, `T3.4`, `T3.5`, `T3.6`).
+- **Việc cần làm khi tiếp tục:**
+  1. Chạy nốt **`T3.3` (Cross-Prompt LOPO 8 bộ đề — tự động resume từ Set 1 Epoch 2/4)**:
+     ```powershell
+     $env:PYTORCH_CUDA_ALLOC_CONF='max_split_size_mb:128'; .venv\Scripts\python.exe training/03_train_deberta_v3.py --mode lopo --model-name models/hf_pretrained/deberta-v3-base --output-dir training/results/deberta_v3 --lopo-sets 1 2 3 4 5 6 7 8 --max-length 768 --epochs 4 --batch-size 4 --grad-accum 4 --eval-batch-size 8 --precision auto --freeze-word-embeddings --eval-sliding-window --sw-window 768 --sw-stride 384
+     ```
+  2. Vẽ 2 biểu đồ báo cáo 300 DPI (`fig09_m3_all_models_comparison.png`, `fig10_m3_lopo_and_error_analysis.png`), điền dòng LOPO vào Mục 4.1, đóng cổng **M3 (`6/6` ✅)** và chạy lại `test_m4_modules.py` + `test_m5_gui.py`.
+
+---
+
+## Phiên #16 — 2026-12-26 *(Hoàn tất `T3.3` Cross-Prompt LOPO, Biểu đồ M3 & Đóng cổng Milestone M3 `6/6` ✅)*
+- **Mục tiêu phiên:**
+  - Chạy hoàn tất phần còn lại của **`T3.3` (Cross-Prompt LOPO 8 bộ đề ASAP)**, tổng hợp bảng CSV + 2 biểu đồ báo cáo 300 DPI (`fig09`, `fig10`), chạy toàn bộ kiểm thử hồi quy M3 + M4 + M5, và đóng cổng Milestone **M3 (`6/6` ✅)**.
+- **Các tệp đã tạo / cập nhật:**
+  - `training/03_train_deberta_v3.py`: Bổ sung `torch.cuda.empty_cache()` trước bước đánh giá `val_loader`/`test_loader` và đổi nạp `_best_state_*.pt` sang `map_location="cpu"` + `del best_sd; gc.collect()`, triệt tiêu hoàn toàn lỗi `CUBLAS_STATUS_INTERNAL_ERROR` khi chạy nhiều split liên tiếp trên GPU 4 GB (VRAM đỉnh ổn định **`2444–2455 MB`** với `--eval-batch-size 4`).
+  - `training/results/deberta_v3/deberta_lopo_set{1..8}_{metrics.json,oof.csv}`, `deberta_lopo_metrics.json`, `deberta_lopo_oof.csv` (`12.978` dòng, 0 NaN, không còn tệp `_resume_*`/`_best_state_*`).
+  - `training/summarize_m3.py`: Script tổng hợp toàn bộ thực nghiệm M2 + M3 (`Ridge`, `LightGBM`, `BERT-base`, `DeBERTa-v3 5-Fold CV`, `DeBERTa-v3 LOPO`, `DeBERTa-v3 ONNX INT8`) xuất `m3_all_models_comparison.csv`, `m3_per_prompt_qwk_comparison.csv`, và 2 hình báo cáo 300 DPI:
+    - `docs/figures/deberta/fig09_m3_all_models_comparison.png`
+    - `docs/figures/deberta/fig10_m3_lopo_and_error_analysis.png`
+  - Cập nhật `docs/taskboard.md` (**M3 `6/6` ✅**, Tổng **`35 / 41` — 85%**, điền đủ Mục 4.1 & 4.2) và `docs/session_log.md`.
+- **Kết quả Thực nghiệm & Kiểm thử:**
+  - **`T3.3` Cross-Prompt LOPO (8 bộ đề chưa từng thấy, `12.978` bài):**
+    - **Mean QWK = `0.5382`** (`0.5382 ± 0.1157`), **RMSE10 = `1.8972`**, **MAE10 = `1.5555`**, **Overall `r=0.6517 / ρ=0.6448`**, **Pooled 3-Trait TB `r=0.4841`** (`G=0.4558, V=0.5103, C=0.4861`).
+    - **QWK từng bộ đề chưa thấy:** `S1=0.6472, S2=0.4789, S3=0.5606, S4=0.6440, S5=0.5313, S6=0.6494, S7=0.5149, S8=0.2792`.
+    - **Phát hiện học thuật nổi bật:** Tính riêng trong từng đề chưa thấy (*Within-Prompt*), tương quan xếp hạng vẫn rất cao — **Within-Prompt TB Overall `r=0.7692`** (`0.7235–0.8263`, kể cả Set 8 `r=0.7248`) và **Within-Prompt TB 3-Trait `r=0.7333`** (`0.6729–0.7790`). Suy giảm QWK ở Cross-Prompt (đặc biệt Set 8 có độ dài trung bình gấp ~3× Sets 1–7) chủ yếu do **dịch chuyển chuẩn hóa độ dài & thang rubric giữa các đề**, không phải mất năng lực xếp hạng chất lượng bài viết.
+  - **Kiểm thử hồi quy toàn hệ thống (27/27 PASS):**
+    - `training/test_m3_pipeline.py`: **2 / 2 PASS**
+    - `test_m4_modules.py`: **18 / 18 PASS** (`15.3s`)
+    - `test_m5_gui.py`: **7 / 7 PASS** (`4.9s`)
+  - Đã kiểm tra trực quan 2 biểu đồ `fig09` và `fig10` (300 DPI, không chồng chữ/chú giải), GPU giải phóng hoàn toàn (`0 MiB`, `0%`), không phát sinh tệp rác.
+- **Trạng thái Taskboard:** **`35 / 41`** (`85%` — M0 `3/3` ✅, M1 `7/7` ✅, M2 `5/5` ✅, **M3 `6/6` ✅**, M4 `7/7` ✅, M5 `7/7` ✅, M6 `0/6` ⬜; hoàn thành thêm `T3.3`).
+- **Việc cần làm ở phiên kế tiếp:**
+  - Người dùng review diff trên nhánh `dev` và push/merge vào `main`.
+  - Triển khai giai đoạn cuối **M6** (`T6.1`–`T6.6`): tạo `demo_samples/`, chạy checklist `QA-01 → QA-08`, đánh giá định tính Gemini, hoàn thiện `README.md`, viết báo cáo đồ án TTNT và slide bảo vệ.
+
+---
+
+## Phiên #17 — 2026-12-26 *(Triển khai Milestone M6: `T6.1`, `T6.2`, `T6.4`, `T6.5`, `T6.6` ✅ & hạ tầng `T6.3` 40/40 Fallback)*
+- **Mục tiêu phiên:**
+  - Triển khai toàn bộ Milestone **M6**: xây dựng bộ dữ liệu kiểm thử & demo (`T6.1`), chạy nghiệm thu thực tế `QA-01 → QA-08` kèm ảnh chụp giao diện thật (`T6.2`), xây dựng & chạy đánh giá 40 bài Fold 4 (`T6.3`), hoàn thiện `README.md` (`T6.4`), viết Báo cáo Đồ án TTNT `.md` & `.docx` (`T6.5`), và thiết kế 14 Slide trình chiếu + kịch bản demo PyCharm (`T6.6`).
+- **Các tệp đã tạo / cập nhật:**
+  - **`T6.1` (`demo_samples/`):** Tạo 15 tệp mẫu (`01`–`10` ASAP Fold 4 held-out đủ 8 bộ đề gồm bài Set 8 dài 848 từ Sliding Window, `11`–`12` Đề tự do `.docx`/`.pdf`, `13_scanned_image_only.pdf` `40 KB`, `14_empty_sample.txt` `0 byte`, `15_unsupported_format.png`), xuất `demo_samples/demo_manifest.csv` và cập nhật `demo_samples/README.md`.
+  - **`T6.2` (QA & Sửa lỗi UI):** Chụp 5 ảnh giao diện thật tại `docs/figures/gui/` (`gui_tab1_single_scoring.png`, `gui_tab2_batch_scoring.png`, `gui_detail_window.png`, `gui_tab3_history.png`, `gui_tab4_settings.png`); phát hiện & sửa ngay độ rộng các cột `tree_history` Tab 3 trong `main.py` cho Windows DPI; xuất biên bản `docs/reports/t6_2_qa_checklist_results.md`.
+  - **`T6.3` (Đánh giá nhận xét 40 bài):** Viết `training/eval_feedback_t63.py`, chạy thực tế 40 bài Fold 4 phân tầng (`5` bài/Set × `8` Sets) ở chế độ `--mode fallback` → xuất `docs/reports/t6_3_gemini_qualitative_eval.csv` và `docs/reports/t6_3_feedback_eval_summary.md` (sẵn sàng 1 lệnh `--mode gemini` sau khi nạp `GEMINI_API_KEY`).
+  - **`T6.4`:** Hoàn thiện `README.md` và cập nhật `models/README.md` khớp đúng 6 tệp triển khai `models/deberta_aes_onnx/`.
+  - **`T6.5`:** Viết báo cáo đồ án TTNT đầy đủ tại `docs/reports/BAO_CAO_DO_AN_TTNT.md` và xuất bản Word `docs/reports/BAO_CAO_DO_AN_TTNT.docx` (`2.51 MB`, 90 đoạn, 5 bảng chuẩn, nhúng đủ 12 biểu đồ EDA/M2/M3 & ảnh GUI thật).
+  - **`T6.6`:** Thiết kế 14 slide 16:9 trình chiếu trực tiếp/xuất PDF tại `docs/reports/SLIDE_BAO_VE_TTNT.html` cùng lời thuyết trình, kịch bản demo PyCharm 5 phút & 10 câu hỏi phản biện tại `docs/reports/SLIDE_THUYET_TRINH_VA_KICH_BAN_DEMO.md`.
+  - Cập nhật `docs/taskboard.md` (**`40 / 41` — 98%**, M6 `5/6`, QA Gate `8/8`) và `docs/session_log.md`.
+- **Kết quả Kiểm thử & Xác thực:**
+  - **52 / 52 Unit & Integration Tests PASS (`29.0s`):** `test_losses_and_metrics.py` (`25/25`), `test_m3_pipeline.py` (`2/2`), `test_m4_modules.py` (`18/18`), `test_m5_gui.py` (`7/7`).
+  - **CLI `test_pipeline.py` trên `demo_samples/02_set1_good_computers.txt` + mô hình thật ONNX INT8:** PASS (`9.3/10`, `11/12`, `1284 ms`, xuất CSV 14 cột `utf-8-sig`).
+  - **Nghiệm thu thực tế `QA-01 → QA-08`:** **8 / 8 PASS** (`window_build = 0.727s`, nạp ONNX `6.55s`, lô 15 tệp hỗn hợp `9.88s`, `12` thành công + `3` lỗi bắt chuẩn, CSV BOM `utf-8-sig`, xử lý `PermissionError`).
+  - **Đánh giá 40 bài `T6.3` (`fallback`):** DeBERTa ONNX `MAE = 0.89` (`535 ms/bài`), `Local Fallback` đạt `40/40 (100%)` chuẩn cấu trúc, khớp khung điểm & đủ 3 tiêu chí (`1.2 ms/bài`).
+  - **Kiểm tra liên kết & tệp Word:** `49/49` đường dẫn/ảnh trong 8 tệp báo cáo/slide/README đều tồn tại (`broken = 0`), `BAO_CAO_DO_AN_TTNT.docx` mở hợp lệ đủ 12 ảnh nhúng. GPU nhàn rỗi (`0 MiB`, `0%`).
+- **Trạng thái Taskboard:** **`40 / 41`** (`98%` — M0–M5 ✅ 100%, M6 `5 / 6` 🔄; hoàn thành thêm `T6.1`, `T6.2`, `T6.4`, `T6.5`, `T6.6`).
+- **Việc cần làm duy nhất còn lại (khi có `GEMINI_API_KEY`):**
+  1. Điền `GEMINI_API_KEY` vào `.env` (hoặc Tab 4 của `main.py`).
+  2. Chạy `.venv\Scripts\python.exe training/eval_feedback_t63.py --mode gemini --delay 3.5` (~2.5 phút) để tự động cập nhật bảng 40 bài live Gemini + chấm tay cột đánh giá và tick chốt `T6.3` (`41/41`).
+  3. Kiểm tra lại `git status` / `git diff` rồi commit & push nhánh `dev`, mở PR merge vào `main` và gắn tag `v1.0`.
+
+---
+
 ## Mẫu ghi nhật ký cho các phiên tiếp theo (Template)
 
 ```markdown

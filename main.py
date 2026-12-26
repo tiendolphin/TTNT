@@ -1945,15 +1945,15 @@ class AESApplication:
         self.tree_history = tb.Treeview(table_box, columns=cols, show="headings")
         headers = (
             ("stt", "STT", 46, tk.CENTER, False),
-            ("thoi_gian", "Thời gian", 136, tk.CENTER, False),
-            ("ten_bai", "Tên bài / Học sinh", 230, tk.W, True),
-            ("de_bai", "Đề bài", 74, tk.CENTER, False),
-            ("tong_diem", "Tổng điểm", 78, tk.CENTER, False),
-            ("ngu_phap", "Ngữ pháp", 76, tk.CENTER, False),
-            ("tu_vung", "Từ vựng", 72, tk.CENTER, False),
-            ("mach_lac", "Mạch lạc", 76, tk.CENTER, False),
-            ("asap_goc", "ASAP gốc", 76, tk.CENTER, False),
-            ("nguon", "Nguồn nhận xét", 112, tk.CENTER, False),
+            ("thoi_gian", "Thời gian", 156, tk.CENTER, False),
+            ("ten_bai", "Tên bài / Học sinh", 200, tk.W, True),
+            ("de_bai", "Đề bài", 78, tk.CENTER, False),
+            ("tong_diem", "Tổng điểm", 92, tk.CENTER, False),
+            ("ngu_phap", "Ngữ pháp", 88, tk.CENTER, False),
+            ("tu_vung", "Từ vựng", 80, tk.CENTER, False),
+            ("mach_lac", "Mạch lạc", 84, tk.CENTER, False),
+            ("asap_goc", "ASAP gốc", 88, tk.CENTER, False),
+            ("nguon", "Nguồn nhận xét", 134, tk.CENTER, False),
         )
         for cid, label, width, anchor, stretch in headers:
             self.tree_history.heading(cid, text=label)
