@@ -215,8 +215,12 @@ def _build_pytorch_model(
     enc_config = AutoConfig.from_pretrained(str(model_dir), local_files_only=True)
     if hasattr(enc_config, "use_cache"):
         enc_config.use_cache = False
+    if hasattr(enc_config, "dtype"):
+        enc_config.dtype = "float32"
+    if hasattr(enc_config, "torch_dtype"):
+        enc_config.torch_dtype = "float32"
 
-    encoder = AutoModel.from_config(enc_config)
+    encoder = AutoModel.from_config(enc_config).float()
     if hasattr(encoder, "set_use_kernels"):
         try:
             encoder.set_use_kernels(False)
@@ -273,8 +277,8 @@ class EssayScorer:
         self.device_used: str = "UNLOADED"
         self.head_config: dict[str, Any] = {}
         self.max_length: int = 768
-        self.window_size: int = 512
-        self.stride: int = 256
+        self.window_size: int = 768
+        self.stride: int = 384
         self.last_num_windows: int = 0
 
         self._score_ranges: dict[int, tuple[int, int]] = (
@@ -446,8 +450,8 @@ class EssayScorer:
             except (OSError, ValueError):
                 pass
 
-        self.window_size = min(512, self.max_length)
-        self.stride = min(256, max(32, self.window_size // 2))
+        self.window_size = self.max_length
+        self.stride = max(32, self.window_size // 2)
 
         if self.prefer_device == "cuda":
             if pt_path is None:
@@ -547,7 +551,7 @@ class EssayScorer:
             )
             return ids_np, mask_np, tti_np
 
-        # Sliding Window cho bài luận dài (khớp `predict_single_sliding_window` trong M3)
+        # Sliding Window căn lề phải đủ độ dài (tránh tạo đoạn cụt ở cửa sổ cuối làm tụt điểm bài dài)
         window = self.window_size
         prompt_budget = min(len(prompt_ids), max(32, window // 3))
         prompt_slice = prompt_ids[:prompt_budget]
@@ -557,20 +561,24 @@ class EssayScorer:
         prefix = ([cls_id] if cls_id is not None else []) + prompt_slice + ([sep_id] if sep_id is not None else [])
         suffix = [sep_id] if sep_id is not None else []
 
+        if len(essay_ids) <= essay_chunk_size:
+            starts = [0]
+        else:
+            last_start = len(essay_ids) - essay_chunk_size
+            starts = list(range(0, last_start, step_size))
+            if not starts or starts[-1] != last_start:
+                starts.append(last_start)
+
         win_seqs: list[list[int]] = []
         win_ttis: list[list[int]] = []
-        start = 0
-        while start < len(essay_ids):
-            chunk = essay_ids[start:start + essay_chunk_size]
+        for s in starts:
+            chunk = essay_ids[s:s + essay_chunk_size]
             seq = (prefix + chunk + suffix)[:window]
             win_seqs.append(seq)
             if self._uses_token_type_ids:
                 seg_a = min(len(prefix), len(seq))
                 seg_b = len(seq) - seg_a
                 win_ttis.append([0] * seg_a + [1] * seg_b)
-            if start + essay_chunk_size >= len(essay_ids):
-                break
-            start += step_size
 
         pad_to = max(len(s) for s in win_seqs)
         num_win = len(win_seqs)

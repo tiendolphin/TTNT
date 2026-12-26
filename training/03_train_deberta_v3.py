@@ -174,7 +174,13 @@ class DebertaV3MultiTaskRegressor(nn.Module):
         dropout: float = 0.2,
     ) -> "DebertaV3MultiTaskRegressor":
         kwargs = _from_pretrained_offline_safe_kwargs(backbone_name_or_path)
-        encoder = AutoModel.from_pretrained(str(backbone_name_or_path), **kwargs)
+        sig = inspect.signature(AutoModel.from_pretrained).parameters
+        if "dtype" in sig:
+            kwargs["dtype"] = torch.float32
+        elif "torch_dtype" in sig:
+            kwargs["torch_dtype"] = torch.float32
+        # Ép FP32 master weights để tránh transformers 5.x tự nạp checkpoint fp16 gây underflow khi train AMP
+        encoder = AutoModel.from_pretrained(str(backbone_name_or_path), **kwargs).float()
         if enable_checkpointing:
             _enable_checkpointing_safe(encoder)
         return cls(encoder=encoder, head_hidden_dim=head_hidden_dim, dropout=dropout)
@@ -225,7 +231,11 @@ def save_model_bundle(
     out_dir = Path(save_dir)
     out_dir.mkdir(parents=True, exist_ok=True)
 
-    # Lưu config backbone & tokenizer
+    # Lưu config backbone (đồng bộ dtype=float32 để transformers 5.x không khởi tạo nhầm Half) & tokenizer
+    if hasattr(model.encoder.config, "dtype"):
+        model.encoder.config.dtype = "float32"
+    if hasattr(model.encoder.config, "torch_dtype"):
+        model.encoder.config.torch_dtype = "float32"
     model.encoder.config.save_pretrained(out_dir)
     tokenizer.save_pretrained(out_dir)
 
@@ -266,10 +276,14 @@ def load_model_bundle(
         head_cfg = json.load(f)
 
     enc_config = AutoConfig.from_pretrained(str(bdir), local_files_only=True)
-    # Tắt use_kernels ở config nếu tồn tại trước khi khởi tạo encoder từ config (không gọi Hub)
+    # Tắt use_cache và ép float32 trước khi khởi tạo encoder từ config (tránh transformers 5.x tạo encoder Half)
     if hasattr(enc_config, "use_cache"):
         enc_config.use_cache = False
-    encoder = AutoModel.from_config(enc_config)
+    if hasattr(enc_config, "dtype"):
+        enc_config.dtype = "float32"
+    if hasattr(enc_config, "torch_dtype"):
+        enc_config.torch_dtype = "float32"
+    encoder = AutoModel.from_config(enc_config).float()
     model = DebertaV3MultiTaskRegressor(
         encoder=encoder,
         hidden_size=int(head_cfg["hidden_size"]),
@@ -455,25 +469,33 @@ def predict_single_sliding_window(
     essay_text: str,
     device: torch.device,
     max_length: int = 768,
-    window: int = 512,
-    stride: int = 256,
+    window: int = 768,
+    stride: int = 384,
     amp_enabled: bool = False,
     amp_dtype: torch.dtype | None = None,
 ) -> np.ndarray:
     """
     Suy luận Sliding Window + Mean Pooling cho bài luận dài > max_length tokens (Mục 2.4 đặc tả):
-    giữ nguyên phần `Prompt:` ở mỗi cửa sổ, trượt trên phần `Essay:` rồi trung bình vector biểu diễn
-    trước khi đưa qua regression head.
+    giữ nguyên phần `Prompt:` ở mỗi cửa sổ, trượt trên phần `Essay:` bằng các cửa sổ **đủ độ dài
+    căn lề phải** (cửa sổ cuối neo tại `len(essay_ids) - essay_chunk_size` để không tạo đoạn cụt
+    kéo tụt điểm bài dài), rồi trung bình vector biểu diễn trước khi đưa qua regression head.
     """
     model.eval()
-    prompt_ids = tokenizer.encode(f"Prompt: {prompt_text}", add_special_tokens=False)
-    essay_ids = tokenizer.encode(f"Essay: {essay_text}", add_special_tokens=False)
+    prev_max = getattr(tokenizer, "model_max_length", None)
+    try:
+        if prev_max is not None and prev_max < 1_000_000:
+            tokenizer.model_max_length = 1_000_000
+        prompt_ids = tokenizer(f"Prompt: {prompt_text}", add_special_tokens=False, truncation=False, verbose=False)["input_ids"]
+        essay_ids = tokenizer(f"Essay: {essay_text}", add_special_tokens=False, truncation=False, verbose=False)["input_ids"]
+    finally:
+        if prev_max is not None:
+            tokenizer.model_max_length = prev_max
 
     cls_id = tokenizer.cls_token_id if tokenizer.cls_token_id is not None else tokenizer.bos_token_id
     sep_id = tokenizer.sep_token_id if tokenizer.sep_token_id is not None else tokenizer.eos_token_id
     pad_id = tokenizer.pad_token_id if tokenizer.pad_token_id is not None else 0
 
-    special_count = 3 if (cls_id is not None and sep_id is not None) else 0
+    special_count = (1 if cls_id is not None else 0) + (2 if sep_id is not None else 0)
     if len(prompt_ids) + len(essay_ids) + special_count <= max_length:
         enc = tokenizer(
             f"Prompt: {prompt_text}",
@@ -491,21 +513,26 @@ def predict_single_sliding_window(
             scores = model(ids, mask)
         return np.clip(scores.float().cpu().numpy()[0], 0.0, 1.0)
 
-    # Cắt cửa sổ chồng lấn trên phần essay (chừa chỗ cho prompt + 3 token đặc biệt)
-    prompt_budget = min(len(prompt_ids), max(64, window // 3))
+    # Cắt cửa sổ chồng lấn đủ độ dài (căn lề phải ở cửa sổ cuối để tránh tạo đoạn cụt)
+    prompt_budget = min(len(prompt_ids), max(32, window // 3))
     prompt_slice = prompt_ids[:prompt_budget]
-    essay_chunk_size = max(64, window - prompt_budget - special_count)
-    step_size = max(32, min(stride, essay_chunk_size))
+    essay_chunk_size = max(32, window - prompt_budget - special_count)
+    step_size = max(16, min(stride, essay_chunk_size))
 
-    win_seqs: list[list[int]] = []
-    start = 0
-    while start < len(essay_ids):
-        chunk = essay_ids[start:start + essay_chunk_size]
-        seq = ([cls_id] if cls_id is not None else []) + prompt_slice + ([sep_id] if sep_id is not None else []) + chunk + ([sep_id] if sep_id is not None else [])
-        win_seqs.append(seq[:window])
-        if start + essay_chunk_size >= len(essay_ids):
-            break
-        start += step_size
+    prefix = ([cls_id] if cls_id is not None else []) + prompt_slice + ([sep_id] if sep_id is not None else [])
+    suffix = [sep_id] if sep_id is not None else []
+
+    if len(essay_ids) <= essay_chunk_size:
+        starts = [0]
+    else:
+        last_start = len(essay_ids) - essay_chunk_size
+        starts = list(range(0, last_start, step_size))
+        if not starts or starts[-1] != last_start:
+            starts.append(last_start)
+
+    win_seqs: list[list[int]] = [
+        (prefix + essay_ids[s:s + essay_chunk_size] + suffix)[:window] for s in starts
+    ]
 
     pad_to = max(len(s) for s in win_seqs)
     ids_t = torch.full((len(win_seqs), pad_to), pad_id, dtype=torch.long, device=device)
@@ -596,6 +623,11 @@ def train_single_split(
         enable_checkpointing=not args.no_grad_checkpointing,
         dropout=args.dropout,
     ).to(device)
+    if args.freeze_word_embeddings:
+        emb = getattr(getattr(model.encoder, "embeddings", None), "word_embeddings", None)
+        if emb is not None:
+            emb.requires_grad_(False)
+            print("  -> Đã đóng băng word_embeddings (giữ nguyên toàn bộ 12 tầng Transformer + head được huấn luyện).", flush=True)
     include_tti = model.uses_token_type_ids
 
     prompts_all = df["prompt_text"].astype(str).tolist()
@@ -655,29 +687,39 @@ def train_single_split(
 
     criterion = WeightedMaskedMultiTaskLoss(alpha=args.alpha_corr, beta=args.smooth_l1_beta)
     no_decay = ("bias", "LayerNorm.weight", "LayerNorm.bias")
-    param_groups = [
+    raw_param_groups = [
         {
-            "params": [p for n, p in model.encoder.named_parameters() if not any(nd in n for nd in no_decay)],
+            "params": [p for n, p in model.encoder.named_parameters() if p.requires_grad and not any(nd in n for nd in no_decay)],
             "lr": args.backbone_lr,
             "weight_decay": args.weight_decay,
         },
         {
-            "params": [p for n, p in model.encoder.named_parameters() if any(nd in n for nd in no_decay)],
+            "params": [p for n, p in model.encoder.named_parameters() if p.requires_grad and any(nd in n for nd in no_decay)],
             "lr": args.backbone_lr,
             "weight_decay": 0.0,
         },
         {
-            "params": [p for n, p in model.head.named_parameters() if not any(nd in n for nd in no_decay)],
+            "params": [p for n, p in model.head.named_parameters() if p.requires_grad and not any(nd in n for nd in no_decay)],
             "lr": args.head_lr,
             "weight_decay": args.weight_decay,
         },
         {
-            "params": [p for n, p in model.head.named_parameters() if any(nd in n for nd in no_decay)],
+            "params": [p for n, p in model.head.named_parameters() if p.requires_grad and any(nd in n for nd in no_decay)],
             "lr": args.head_lr,
             "weight_decay": 0.0,
         },
     ]
-    optimizer = torch.optim.AdamW(param_groups)
+    param_groups = [g for g in raw_param_groups if len(g["params"]) > 0]
+    trainable_params = [p for g in param_groups for p in g["params"]]
+    if device.type == "cuda":
+        torch.backends.cuda.matmul.allow_tf32 = True
+        torch.backends.cudnn.allow_tf32 = True
+
+    opt_kwargs: dict[str, Any] = {}
+    if device.type == "cuda" and "fused" in inspect.signature(torch.optim.AdamW).parameters:
+        # Fused CUDA AdamW cập nhật tại chỗ (tiết kiệm ~700-900 MB VRAM đỉnh trên GPU 4GB & nhanh hơn ~35%)
+        opt_kwargs["fused"] = True
+    optimizer = torch.optim.AdamW(param_groups, **opt_kwargs)
     steps_per_epoch = max(1, (len(train_loader) + args.grad_accum - 1) // args.grad_accum)
     total_steps = steps_per_epoch * args.epochs
     warmup_steps = int(round(total_steps * args.warmup_ratio))
@@ -693,9 +735,9 @@ def train_single_split(
     start_epoch = 1
     prior_seconds = 0.0
 
-    # Khôi phục giữa chừng nếu Colab/server bị ngắt sau 1 epoch
+    # Khôi phục giữa chừng nếu Colab/server bị ngắt sau 1 epoch (nạp trên CPU rồi xóa `ckpt` để tránh giữ bản sao 736MB trên VRAM)
     if (not args.no_resume) and args.max_samples_per_fold is None and resume_ckpt_path.exists():
-        ckpt = torch.load(resume_ckpt_path, map_location=device, weights_only=False)
+        ckpt = torch.load(resume_ckpt_path, map_location="cpu", weights_only=False)
         model.load_state_dict(ckpt["model_state"])
         optimizer.load_state_dict(ckpt["optimizer_state"])
         scheduler.load_state_dict(ckpt["scheduler_state"])
@@ -709,6 +751,10 @@ def train_single_split(
         history = list(ckpt["history"])
         start_epoch = int(ckpt["epoch"]) + 1
         prior_seconds = float(ckpt.get("elapsed_seconds", 0.0))
+        del ckpt
+        gc.collect()
+        if device.type == "cuda":
+            torch.cuda.empty_cache()
         print(
             f"  -> Đã khôi phục checkpoint tạm từ Epoch {start_epoch - 1}/{args.epochs} "
             f"(best Val QWK={best_val_qwk:.4f} tại Epoch {best_epoch})",
@@ -756,7 +802,7 @@ def train_single_split(
 
             if step % args.grad_accum == 0 or step == n_batches:
                 scaler.unscale_(optimizer)
-                torch.nn.utils.clip_grad_norm_(model.parameters(), max_norm=1.0)
+                torch.nn.utils.clip_grad_norm_(trainable_params, max_norm=1.0)
                 old_scale = scaler.get_scale() if use_scaler else 1.0
                 scaler.step(optimizer)
                 scaler.update()
@@ -770,6 +816,8 @@ def train_single_split(
                     flush=True,
                 )
 
+        if device.type == "cuda":
+            torch.cuda.empty_cache()
         val_preds = predict_loader(model, val_loader, device, amp_enabled, amp_dtype)[val_inv]
         val_metrics = evaluate_predictions(
             y_all[va_idx],
@@ -843,12 +891,19 @@ def train_single_split(
             )
             break
 
+        if device.type == "cuda":
+            torch.cuda.empty_cache()
+
     assert best_val_preds is not None and best_val_metrics is not None
 
     # Nạp lại trọng số tốt nhất để lưu bundle / suy luận tập test (hoặc sliding window)
     if best_tmp_state_path.exists():
-        best_sd = torch.load(best_tmp_state_path, map_location=device, weights_only=True)
+        best_sd = torch.load(best_tmp_state_path, map_location="cpu", weights_only=True)
         model.load_state_dict(best_sd)
+        del best_sd
+        gc.collect()
+        if device.type == "cuda":
+            torch.cuda.empty_cache()
 
     if save_split_bundle and args.max_samples_per_fold is None:
         save_model_bundle(
@@ -867,6 +922,8 @@ def train_single_split(
 
     # Suy luận cuối cùng trên tập mục tiêu (CV = va_idx, LOPO = test_idx)
     if test_idx is not None:
+        if device.type == "cuda":
+            torch.cuda.empty_cache()
         test_loader, test_inv = _build_sorted_eval_loader(test_idx)
         eval_preds = predict_loader(model, test_loader, device, amp_enabled, amp_dtype)[test_inv]
         final_metrics = evaluate_predictions(
@@ -889,22 +946,36 @@ def train_single_split(
     # Tùy chọn Sliding Window cho bài vượt max_length khi đánh giá (Mục 2.4)
     if args.eval_sliding_window:
         long_count = 0
-        for local_i, global_i in enumerate(eval_idx):
-            tok_len = len(tokenizer.encode(f"Prompt: {prompts_all[global_i]}", f"Essay: {essays_all[global_i]}"))
-            if tok_len > args.max_length:
-                eval_preds[local_i] = predict_single_sliding_window(
-                    model=model,
-                    tokenizer=tokenizer,
-                    prompt_text=prompts_all[global_i],
-                    essay_text=essays_all[global_i],
-                    device=device,
-                    max_length=args.max_length,
-                    window=args.sw_window,
-                    stride=args.sw_stride,
-                    amp_enabled=amp_enabled,
-                    amp_dtype=amp_dtype,
+        prev_tok_max = getattr(tokenizer, "model_max_length", None)
+        try:
+            if prev_tok_max is not None and prev_tok_max < 1_000_000:
+                tokenizer.model_max_length = 1_000_000
+            for local_i, global_i in enumerate(eval_idx):
+                tok_len = len(
+                    tokenizer(
+                        f"Prompt: {prompts_all[global_i]}",
+                        f"Essay: {essays_all[global_i]}",
+                        truncation=False,
+                        verbose=False,
+                    )["input_ids"]
                 )
-                long_count += 1
+                if tok_len > args.max_length:
+                    eval_preds[local_i] = predict_single_sliding_window(
+                        model=model,
+                        tokenizer=tokenizer,
+                        prompt_text=prompts_all[global_i],
+                        essay_text=essays_all[global_i],
+                        device=device,
+                        max_length=args.max_length,
+                        window=args.sw_window,
+                        stride=args.sw_stride,
+                        amp_enabled=amp_enabled,
+                        amp_dtype=amp_dtype,
+                    )
+                    long_count += 1
+        finally:
+            if prev_tok_max is not None:
+                tokenizer.model_max_length = prev_tok_max
         if long_count > 0:
             final_metrics = evaluate_predictions(
                 y_all[eval_idx],
@@ -1258,11 +1329,16 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser.add_argument("--patience", type=int, default=2)
     parser.add_argument("--precision", choices=["auto", "fp16", "bf16", "fp32"], default="auto")
     parser.add_argument("--no-grad-checkpointing", action="store_true")
+    parser.add_argument(
+        "--freeze-word-embeddings",
+        action="store_true",
+        help="Đóng băng bảng tra từ word_embeddings (~98M tham số) để tiết kiệm ~1.2GB VRAM trên GPU 4GB và giảm overfitting từ vựng Cross-Prompt.",
+    )
     parser.add_argument("--no-resume", action="store_true")
     parser.add_argument("--keep-only-best-overall", action="store_true", help="Chỉ giữ checkpoint fold tốt nhất để tiết kiệm dung lượng Drive.")
-    parser.add_argument("--eval-sliding-window", action="store_true", help="Áp dụng Sliding Window (512/256) khi đánh giá bài > max_length.")
-    parser.add_argument("--sw-window", type=int, default=512)
-    parser.add_argument("--sw-stride", type=int, default=256)
+    parser.add_argument("--eval-sliding-window", action="store_true", help="Áp dụng Sliding Window căn lề phải đủ độ dài khi đánh giá bài > max_length.")
+    parser.add_argument("--sw-window", type=int, default=768)
+    parser.add_argument("--sw-stride", type=int, default=384)
     parser.add_argument("--seed", type=int, default=42)
     parser.add_argument("--max-samples-per-fold", type=int, default=None, help="Giới hạn số mẫu để chạy smoke test nhanh.")
     parser.add_argument("--oof-csv", type=Path, default=None, help="Đường dẫn OOF CSV cho --mode error-analysis.")
