@@ -6,7 +6,7 @@ Taskboard: T4.4, T4.5
 
 Nguyên tắc kiến trúc (docs/agents.md):
 - DeBERTa-v3 là nguồn chấm điểm duy nhất (*deterministic*). Gemini API (`google-genai`,
-  `gemini-2.5-flash`) CHỈ dùng để giải thích & gợi ý sửa lỗi neo theo 4 điểm cố định
+  `gemini-3.5-flash-lite`) CHỈ dùng để giải thích & gợi ý sửa lỗi neo theo 4 điểm cố định
   (*Score-grounded Prompting*) với JSON Schema cố định và timeout cứng 15 giây.
 - Mọi lỗi mạng, thiếu `GEMINI_API_KEY`, timeout, HTTP 429 hoặc JSON không hợp lệ
   đều tự động chuyển mượt sang `generate_fallback()` (Local Fallback).
@@ -28,7 +28,7 @@ from scorer import ScoreResult
 SOURCE_GEMINI = "Gemini AI"
 SOURCE_FALLBACK = "Local Fallback"
 
-DEFAULT_GEMINI_MODEL = "gemini-2.5-flash"
+DEFAULT_GEMINI_MODEL = "gemini-3.5-flash-lite"
 DEFAULT_TIMEOUT_SECONDS = 15.0
 DEFAULT_TEMPERATURE = 0.2
 MAX_SUGGESTIONS = 10

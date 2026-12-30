@@ -416,6 +416,23 @@
 
 ---
 
+## Phiên #18 — 2026-12-26 *(Cấu hình Live Gemini `gemini-3.5-flash-lite`, Hoàn tất `T6.3` Live 40 Bài & Đóng cổng Toàn Dự án `41 / 41` ✅)*
+- **Mục tiêu phiên:**
+  - Cấu hình `GEMINI_API_KEY` vào tệp `.env` cục bộ (`gitignored`), kiểm thử kết nối trực tiếp Gemini API, hoàn tất đánh giá live 40 bài `T6.3`, xác thực live QA-02 & QA-06 trên giao diện Desktop và cập nhật đồng bộ toàn bộ báo cáo, Word `.docx`, slide và `taskboard.md` lên **`41 / 41` (100%)**.
+- **Vấn đề thực tế phát hiện & Cách xử lý:**
+  - Khi kiểm thử kết nối trực tiếp với khóa API mới, Google API trả về `404 NOT_FOUND` cho `gemini-2.5-flash` (ngừng hỗ trợ cho khóa mới, khuyến nghị chuyển sang **`gemini-3.5-flash-lite`**).
+  - Đã cập nhật mô hình mặc định sang **`gemini-3.5-flash-lite`** trong `.env`, `.env.example`, `feedback.py`, `main.py` (`GEMINI_MODEL_CHOICES`), `test_pipeline.py` và `README.md` (giữ `gemini-2.5-flash` trong danh sách chọn tương thích ngược).
+- **Kết quả Thực nghiệm Live & Kiểm thử:**
+  - **`T6.3` Live Gemini trên 40 bài Fold 4 phân tầng (`training/eval_feedback_t63.py --mode gemini --delay 2.5`):**
+    - Thành công Live **`Gemini AI`**: **`39 / 40` (`97.5%`)**, tốc độ trung bình **`3.18s/bài`**; duy nhất 1 bài (`ID=824`) gặp lỗi tạm được **`Local Fallback`** tự cứu mượt mà không crash.
+    - **Tỷ lệ trích dẫn nguyên văn chính xác (`original_text in essay_text`, chống bịa lỗi):** **`98.6%` (`145 / 147` gợi ý sửa lỗi)**.
+    - **Hợp lệ cấu trúc JSON 4 mục:** **`40 / 40` (`100.0%`)** · **Sắc thái nhận xét khớp khung điểm DeBERTa-v3:** **`37 / 40` (`92.5%`)**.
+  - **Live QA-02, QA-06 & Tab 4 trên `main.py`:** Chấm live `01_set1_weak_computers.txt` (`3.3/10`, `5/12`, 5/5 gợi ý trích dẫn chuẩn); cập nhật live `DetailWindow` cho `02_set1_good_computers.txt` từ `Local Fallback` → `Gemini AI` (`3` gợi ý sửa, lưu thẳng vào CSV); Tab 4 xác nhận `✅ Kết nối thành công tới Gemini (gemini-3.5-flash-lite)` (khóa API ẩn hoàn toàn bằng `*`).
+  - Xuất lại `docs/reports/BAO_CAO_DO_AN_TTNT.docx` kèm 2 ảnh live mới (`gui_detail_window.png`, `gui_tab4_settings.png`), cập nhật `BAO_CAO_DO_AN_TTNT.md`, `SLIDE_BAO_VE_TTNT.html`, `SLIDE_THUYET_TRINH_VA_KICH_BAN_DEMO.md`, `t6_2_qa_checklist_results.md`, `docs/taskboard.md` (**`41 / 41` — 100% ✅**).
+- **Trạng thái Taskboard:** **`41 / 41`** (**100% ✅ Hoàn tất toàn bộ M0 → M6!**).
+
+---
+
 ## Mẫu ghi nhật ký cho các phiên tiếp theo (Template)
 
 ```markdown

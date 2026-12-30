@@ -67,9 +67,9 @@
 
 ### Slide 9 — Giải thích `Gemini API` (Score-grounded) & `Local Fallback` (`T4.4`, `T4.5`, `T6.3`)
 - **Nội dung:**
-  - Khóa cứng 4 điểm DeBERTa-v3, JSON Schema cố định (`temperature=0.2`, timeout `15s`), chống prompt injection, yêu cầu trích dẫn nguyên văn tiếng Anh.
+  - Khóa cứng 4 điểm DeBERTa-v3, JSON Schema cố định (`gemini-3.5-flash-lite`, `temperature=0.2`, timeout `15s`), chống prompt injection, yêu cầu trích dẫn nguyên văn tiếng Anh.
   - Khi offline / thiếu API key / HTTP 429 → tự chuyển `Local Fallback` 4 khung điểm + thống kê ngôn ngữ (`1.2 ms/bài`).
-  - Đánh giá trên **40 bài Fold 4 phân tầng (`T6.3`)**: MAE DeBERTa ONNX `0.89`, `Local Fallback` đạt `40/40 (100%)` chuẩn cấu trúc & khớp mức điểm; sẵn sàng 1 lệnh `--mode gemini` đánh giá live.
+  - Đánh giá Live trên **40 bài Fold 4 phân tầng (`T6.3`)**: **`39/40` (`97.5%`) Live Gemini + `1/40` tự cứu bằng Fallback**, **`98.6%` (`145/147`) trích dẫn nguyên văn chính xác không bịa lỗi**, **`40/40` (`100%`) chuẩn JSON Schema**, **`37/40` (`92.5%`) khớp khung điểm**, tốc độ TB `3.18s/bài`.
 
 ### Slide 10 — Kiến trúc Ứng dụng Desktop 100% Python (`main.py`)
 - **Hình hiển thị:** `gui_tab1_single_scoring.png`

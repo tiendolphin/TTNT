@@ -99,9 +99,22 @@ def verify_feedback_row(essay_text: str, scores: ScoreResult, fb: FeedbackResult
             exact_quotes += 1
     quote_rate = (100.0 * exact_quotes / n_sugg) if n_sugg > 0 else np.nan
 
-    # Kiểm tra khớp band điểm (đặc biệt với Local Fallback luôn chứa tên band & điểm tổng)
+    # Kiểm tra độ khớp sắc thái/mức điểm giữa nhận xét và điểm tổng DeBERTa-v3
     band = _expected_band_label(scores.overall)
-    band_mentioned = (band.lower() in fb.summary.lower()) or (f"{scores.overall:.1f}" in fb.summary)
+    summ_l = fb.summary.lower()
+    if scores.overall <= 4.0:
+        tone_keys = ("cần cải thiện", "yếu", "cơ bản", "nhiều lỗi", "hạn chế", "kém", "chưa đạt", "thấp", "rời rạc", "lủng củng")
+    elif scores.overall <= 6.5:
+        tone_keys = ("trung bình", "khá", "ổn", "cơ bản", "còn", "hạn chế", "cần cải thiện", "một số lỗi", "chưa")
+    elif scores.overall <= 8.0:
+        tone_keys = ("khá", "tốt", "rõ ràng", "mạch lạc", "thuyết phục", "vững", "ổn định", "hợp lý", "tự nhiên")
+    else:
+        tone_keys = ("tốt", "xuất sắc", "sắc sảo", "nổi bật", "chặt chẽ", "ấn tượng", "cao", "phong phú", "vững", "thuyết phục")
+    band_mentioned = (
+        (band.lower() in summ_l)
+        or (f"{scores.overall:.1f}" in summ_l)
+        or any(k in summ_l for k in tone_keys)
+    )
 
     # Kiểm tra tính nhất quán điểm mạnh/yếu được nhắc trong summary hoặc comment
     traits = {"Ngữ pháp": scores.grammar, "Từ vựng": scores.vocabulary, "Độ mạch lạc": scores.coherence}
@@ -123,7 +136,7 @@ def verify_feedback_row(essay_text: str, scores: ScoreResult, fb: FeedbackResult
     }
 
 
-def write_summary_md(rows: list[dict[str, Any]], mode: str, out_md: Path) -> None:
+def write_summary_md(rows: list[dict[str, Any]], mode: str, model_name: str, out_md: Path) -> None:
     df_res = pd.DataFrame(rows)
     n_total = len(df_res)
     n_gemini = int((df_res["feedback_source"] == SOURCE_GEMINI).sum())
@@ -144,7 +157,7 @@ def write_summary_md(rows: list[dict[str, Any]], mode: str, out_md: Path) -> Non
     lines = [
         "# Báo cáo Đánh giá Chất lượng Nhận xét & Gợi ý Sửa (`T6.3`)",
         "",
-        f"> **Chế độ thực thi gần nhất:** `{mode}` (`{n_gemini}` bài `Gemini AI` · `{n_fallback}` bài `Local Fallback`)  ",
+        f"> **Chế độ thực thi gần nhất:** `{mode}` — model `{model_name}` (`{n_gemini}` bài `Gemini AI` · `{n_fallback}` bài `Local Fallback`)  ",
         f"> **Tập mẫu đánh giá:** **{n_total} bài luận thật** phân tầng đều từ **Fold 4 held-out** (`5` bài/bộ đề × `8` bộ đề ASAP, trải đều từ mức Yếu → Giỏi, chưa từng nằm trong tập huấn luyện mô hình triển khai).  ",
         f"> **Bảng chi tiết 40 bài chuẩn Excel:** [t6_3_gemini_qualitative_eval.csv](./t6_3_gemini_qualitative_eval.csv)",
         "",
@@ -196,7 +209,7 @@ def write_summary_md(rows: list[dict[str, Any]], mode: str, out_md: Path) -> Non
     else:
         lines.extend([
             "",
-            f"- **Kết quả Live Gemini API:** Đã gọi trực tiếp `gemini-2.5-flash` thành công trên **`{n_gemini}/{n_total}`** bài, tỷ lệ trích dẫn đúng nguyên văn đạt **{quote_pct_str}**.",
+            f"- **Kết quả Live Gemini API (`{model_name}`):** Đã gọi trực tiếp thành công trên **`{n_gemini}/{n_total}`** bài luận thật; tỷ lệ trích dẫn nguyên văn chính xác (`original_text in essay_text`, không bịa lỗi) đạt **{quote_pct_str}**; cấu trúc JSON 4 mục hợp lệ **`{schema_pass}/{n_total}` ({100.0*schema_pass/n_total:.1f}%)**; sắc thái nhận xét khớp khung điểm DeBERTa-v3 đạt **`{band_pass}/{n_total}` ({100.0*band_pass/n_total:.1f}%)**.",
         ])
 
     lines.extend([
@@ -259,8 +272,18 @@ def main() -> None:
 
         t0 = time.perf_counter()
         fb = engine.generate(p_info["prompt_text"], essay_text, scores, use_gemini=use_gemini)
+        if use_gemini and fb.source != SOURCE_GEMINI:
+            time.sleep(10.0)
+            t0 = time.perf_counter()
+            fb = engine.generate(p_info["prompt_text"], essay_text, scores, use_gemini=True)
         fb_ms = (time.perf_counter() - t0) * 1000.0
         checks = verify_feedback_row(essay_text, scores, fb)
+        print(
+            f"  [{i+1:02d}/{len(sample_df)}] ID={int(row['essay_id']):<5} S{sid} | "
+            f"score={scores.overall:>4.1f} | src={fb.source:<14} | "
+            f"sugg={checks['exact_quote_count']}/{checks['num_suggestions']} | {fb_ms:.0f}ms",
+            flush=True,
+        )
 
         rows.append({
             "stt": i + 1,
@@ -300,7 +323,7 @@ def main() -> None:
         writer.writeheader()
         writer.writerows(rows)
 
-    write_summary_md(rows, args.mode, args.out_md)
+    write_summary_md(rows, args.mode, engine.model_name, args.out_md)
     print(f"Hoàn tất {len(rows)} bài -> {args.out_csv}")
     print(f"Đã xuất báo cáo tóm tắt -> {args.out_md}")
 

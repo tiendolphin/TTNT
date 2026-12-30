@@ -346,7 +346,7 @@ def parse_args() -> argparse.Namespace:
         choices=("both", "offline", "online"),
         help="Chế độ sinh nhận xét cần kiểm thử.",
     )
-    parser.add_argument("--gemini-model", default=None, help="Tên mô hình Gemini (mặc định: gemini-2.5-flash).")
+    parser.add_argument("--gemini-model", default=None, help="Tên mô hình Gemini (mặc định: gemini-3.5-flash-lite).")
     parser.add_argument("--timeout", type=float, default=15.0, help="Timeout gọi Gemini tính bằng giây.")
     parser.add_argument(
         "--tiny-model",

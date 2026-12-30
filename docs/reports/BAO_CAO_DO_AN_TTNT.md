@@ -130,7 +130,7 @@ Hàm mất mát kết hợp giúp mô hình vừa bám sát giá trị tuyệt �
    - **Giải pháp kỹ thuật (`training/export_onnx.py`):** Chuyển sang **Weight-Only INT8 block-wise (`MatMulNBitsQuantizer`, `bits=8, block_size=128, is_symmetric=True`)** giữ toàn bộ activation và Regression Head ở FP32, kết hợp nén bảng tra cứu `Gather` của `word_embeddings` sang **FP16 + Cast(FLOAT)** không mất mát (giảm thêm `197 MB`). Kết quả: dung lượng giảm **`53.2%` (`702.95 MB → 328.84 MB`)** mà `max |PyTorch - ONNX INT8|` chỉ còn **`0.00338`**.
 
 ### 3.4. Thiết kế Gemini Feedback Engine & Local Fallback
-- **Score-grounded Prompting (`feedback.py`):** Gọi `google-genai` (`gemini-2.5-flash`, `temperature = 0.2`, timeout cứng `15s`, `attempts = 1`), ép phản hồi theo JSON Schema cố định gồm 4 nhận xét tiếng Việt (`summary`, `grammar_comment`, `vocabulary_comment`, `coherence_comment`) và danh sách `suggestions` (mỗi gợi ý gồm `criterion`, trích dẫn nguyên văn `original_text`, `suggested_text`, `explanation`), đồng thời cấm tiêm lệnh (*prompt injection*) từ bài học sinh.
+- **Score-grounded Prompting (`feedback.py`):** Gọi `google-genai` (`gemini-3.5-flash-lite`, `temperature = 0.2`, timeout cứng `15s`, `attempts = 1`), ép phản hồi theo JSON Schema cố định gồm 4 nhận xét tiếng Việt (`summary`, `grammar_comment`, `vocabulary_comment`, `coherence_comment`) và danh sách `suggestions` (mỗi gợi ý gồm `criterion`, trích dẫn nguyên văn `original_text`, `suggested_text`, `explanation`), đồng thời cấm tiêm lệnh (*prompt injection*) từ bài học sinh.
 - **Local Fallback (100% Offline):** Khi không có `GEMINI_API_KEY`, ngắt mạng, timeout hoặc HTTP 429, hệ thống tự sinh nhận xét có cấu trúc theo 4 khung mức điểm (`0–4.0`, `4.1–6.5`, `6.6–8.0`, `8.1–10.0`), xác định tiêu chí mạnh nhất / cần ưu tiên cải thiện và kèm thống kê ngôn ngữ thực (`word_count`, `sentence_count`, `avg_sentence_length`, `TTR`).
 
 ---
@@ -227,11 +227,12 @@ Phân tích sai số OOF trên `12.978` bài cho thấy sai số trung vị rấ
    - **QA-04 & QA-05:** Chấm lô 15 tệp hỗn hợp hoàn tất trong **`9.88s`** ở chế độ Offline hoàn toàn: `12` bài hợp lệ thành công, `3` tệp ngoại lệ (`13_scanned_image_only.pdf`, `14_empty_sample.txt`, `15_unsupported_format.png`) bị từ chối với thông báo tiếng Việt rõ ràng không ngắt lô.
    - **QA-06, QA-07 & QA-08:** Xác thực cửa sổ `DetailWindow`, sửa lỗi cắt chữ tiêu đề cột Tab 3 trên Windows DPI, kiểm chứng tệp xuất CSV chuẩn BOM `utf-8-sig` + `QUOTE_ALL` đúng 14 cột sạch, và xử lý thân thiện `PermissionError` khi Excel khóa tệp kèm nút *"Lưu lại kết quả vào CSV"*.
 
-### 5.3. Đánh giá Chất lượng Nhận xét trên 40 Bài luận Phân tầng (`T6.3`)
-Sử dụng `training/eval_feedback_t63.py` trên **40 bài luận thật** lấy phân tầng từ **Fold 4 held-out** (`5` bài/bộ đề × `8` bộ đề, phân vị `8%–92%`):
-- **Độ chính xác & tốc độ cục bộ:** MAE của `DeBERTa-v3` ONNX đạt **`0.89` điểm/10** (khớp sát OOF `0.92`), tốc độ chấm trung bình **`535 ms/bài`**.
-- **Nhánh `Local Fallback` (đo thực tế 40/40 bài):** Thời gian sinh nhận xét trung bình **`1.2 ms/bài`**, tỷ lệ hợp lệ cấu trúc 4 mục đạt **`40/40 (100%)`**, khớp khung mức điểm đạt **`40/40 (100%)`**, bao phủ đủ 3 tiêu chí thành phần đạt **`40/40 (100%)`**.
-- **Nhánh `Gemini AI`:** Cơ chế khóa điểm (*Score-grounded Prompting*), JSON Schema cố định, chống *prompt injection* và timeout cứng `15s` đã được xác thực ở unit test; kịch bản đánh giá live 40/40 mẫu trên `gemini-2.5-flash` (tự kiểm tra tỷ lệ trích dẫn nguyên văn `original_text in essay_text`) đã đóng gói sẵn bằng 1 lệnh `--mode gemini` trong `training/eval_feedback_t63.py` để chạy bổ sung ngay khi nạp `GEMINI_API_KEY` vào `.env`.
+### 5.3. Đánh giá Định tính & Định lượng Nhận xét Gemini Live trên 40 Bài luận (`T6.3`)
+Sử dụng `training/eval_feedback_t63.py --mode gemini` chạy trực tiếp trên **40 bài luận thật** lấy phân tầng từ **Fold 4 held-out** (`5` bài/bộ đề × `8` bộ đề, phân vị `8%–92%`, kết hợp `DeBERTa-v3` ONNX INT8 và **`gemini-3.5-flash-lite`**):
+- **Độ chính xác chấm điểm cục bộ:** MAE của `DeBERTa-v3` ONNX trên 40 mẫu đạt **`0.89` điểm/10** (khớp sát OOF toàn tập `0.92`).
+- **Tính sẵn sàng của kiến trúc AI Lai:** Gọi thành công Live `Gemini AI` trên **`39 / 40` bài (`97.5%`)**, tốc độ sinh nhận xét trung bình **`3.18s/bài`**; duy nhất 1 bài gặp lỗi tạm từ API (`ID=824`) được **`Local Fallback`** tự động xử lý mượt mà không gây gián đoạn.
+- **Độ chính xác trích dẫn nguyên văn (chống bịa lỗi — anti-hallucination):** Trên tổng số `147` gợi ý sửa lỗi tiếng Anh do Gemini sinh ra, có **`145 / 147` (`98.6%`)** trích dẫn khớp nguyên văn trong bài luận gốc (`original_text in essay_text`).
+- **Độ tuân thủ cấu trúc & nhất quán điểm số:** Tỷ lệ hợp lệ cấu trúc JSON 4 mục đạt **`40 / 40` (`100.0%`)**, sắc thái nhận xét khớp khung mức điểm DeBERTa-v3 đạt **`37 / 40` (`92.5%`)** (chi tiết từng bài tại [t6_3_gemini_qualitative_eval.csv](./t6_3_gemini_qualitative_eval.csv) và [t6_3_feedback_eval_summary.md](./t6_3_feedback_eval_summary.md)).
 
 ---
 

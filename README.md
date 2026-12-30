@@ -118,7 +118,7 @@ Xem chi tiết thêm tại [models/README.md](./models/README.md).
 2. Mở `.env` và dán khóa API lấy miễn phí từ [Google AI Studio](https://aistudio.google.com/apikey):
    ```ini
    GEMINI_API_KEY=AIzaSy...
-   GEMINI_MODEL=gemini-2.5-flash
+   GEMINI_MODEL=gemini-3.5-flash-lite
    MODEL_DIR=models/deberta_aes_onnx
    ENABLE_LLM_DEFAULT=true
    ```
